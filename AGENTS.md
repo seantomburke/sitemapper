@@ -25,7 +25,7 @@ npm run lint:eslint
 npm run lint:prettier
 npm run lint:prettier:fix
 npm run lint:spell
-npx mocha ./lib/tests/specific-test.js # Requires a prior build
+npx mocha ./lib/tests/coverage.test.js --grep "should properly get and set timeout" # After build; targeted check
 node bin/sitemapper.js https://example.com/sitemap.xml
 npx sitemapper https://example.com/sitemap.xml
 ```
