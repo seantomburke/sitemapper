@@ -25,12 +25,19 @@ npm run lint:eslint
 npm run lint:prettier
 npm run lint:prettier:fix
 npm run lint:spell
-npx mocha ./lib/tests/coverage.test.js --grep "should properly get and set timeout" # After build; targeted check
 node bin/sitemapper.js https://example.com/sitemap.xml
 npx sitemapper https://example.com/sitemap.xml
 ```
 
 `npm test` builds, runs JavaScript tests and TypeScript checks, then runs linting. Tests may contact real sitemap hosts, so external outages can cause intermittent failures.
+
+## Fast local test
+
+After `npm run build`, run this focused test from one compiled test file; it avoids network-dependent cases and finishes in seconds:
+
+```bash
+npx mocha ./lib/tests/coverage.test.js --grep "should properly get and set timeout"
+```
 
 ## Build notes
 
