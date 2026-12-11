@@ -27,7 +27,7 @@ npm run lint:prettier:fix
 npm run lint:spell
 npx mocha ./lib/tests/specific-test.js # Requires a prior build
 node bin/sitemapper.js https://example.com/sitemap.xml
-npx sitemapper https://example.com/sitemap.xml --timeout=5000
+npx sitemapper https://example.com/sitemap.xml
 ```
 
 `npm test` builds, runs JavaScript tests and TypeScript checks, then runs linting. Tests may contact real sitemap hosts, so external outages can cause intermittent failures.
@@ -35,7 +35,7 @@ npx sitemapper https://example.com/sitemap.xml --timeout=5000
 ## Build notes
 
 - Babel compiles source ES modules for browser targets; TypeScript compiles test files.
-- NYC/Istanbul provides coverage instrumentation during coverage runs.
+- `c8` provides coverage instrumentation during coverage runs.
 - The package entry point is the compiled `lib/assets/sitemapper.js`; build before testing or packaging changes.
 - The project requires Node.js 18 or newer.
 - Use `npm run clean` to remove generated output before a fresh build.

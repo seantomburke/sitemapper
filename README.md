@@ -348,13 +348,7 @@ Found URLs:
 
 ### CLI Options
 
-Currently, the CLI supports the `--timeout` parameter to set the request timeout in milliseconds:
-
-```bash
-npx sitemapper https://gosla.sh/sitemap.xml --timeout=5000
-```
-
-> **Note**: The CLI implementation is basic and does not yet support all options available in the JavaScript API. More advanced features like fields filtering, concurrency control, and different output formats require using the JavaScript API directly.
+The CLI accepts a sitemap URL and does not currently support command-line options. Use the JavaScript API to configure the request timeout, fields, concurrency, or other advanced options.
 
 ## 🤝 Contributing
 

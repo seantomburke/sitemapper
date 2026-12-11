@@ -17,7 +17,7 @@ Read this file when changing the implementation or tests.
 - Tests are TypeScript under `tests/` and compile into `lib/tests/` during `npm run build`.
 - `npm run test:js` runs compiled tests; `npm run test:ts` checks test types.
 - Unit tests cover core behavior and edge cases. Integration tests may fetch real sitemap URLs.
-- Preserve coverage thresholds: 74% branches and 75% lines, functions, and statements.
+- Preserve coverage thresholds: 74% branches, 75% lines and statements, and 60% functions.
 - CI runs on Node 18, 20, 22, and 24.
 
 Don't change parsing or request behavior without updating relevant tests. Instead add or adjust focused cases for the changed behavior. Because sitemap formats and network failures have important edge cases.
