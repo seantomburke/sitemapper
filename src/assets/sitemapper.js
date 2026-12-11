@@ -89,7 +89,7 @@ export default class Sitemapper {
     }
 
     return {
-      url,
+      url: results.url || url,
       sites: results.sites || [],
       errors: results.errors || [],
     };
@@ -235,13 +235,14 @@ export default class Sitemapper {
       const data = parser.parse(responseBody.toString());
 
       // return the results
-      return { error: null, data };
+      return { error: null, data, url: response.url };
     } catch (error) {
       // If the request was canceled notify the user of the timeout
       if (error.name === 'CancelError') {
         return {
           error: `Request timed out after ${this.timeout} milliseconds for url: '${url}'`,
           data: error,
+          url: error.response?.url,
         };
       }
 
@@ -250,6 +251,7 @@ export default class Sitemapper {
         return {
           error: `HTTP Error occurred: ${error.message}`,
           data: error,
+          url: error.response?.url,
         };
       }
 
@@ -257,6 +259,7 @@ export default class Sitemapper {
       return {
         error: `Error occurred: ${error.name}`,
         data: error,
+        url: error.response?.url,
       };
     }
   }
@@ -284,7 +287,8 @@ export default class Sitemapper {
    */
   async crawl(url, retryIndex = 0) {
     try {
-      const { error, data } = await this.parse(url);
+      const { error, data, url: responseUrl } = await this.parse(url);
+      const sitemapUrl = responseUrl || url;
       // The promise resolved, remove the timeout
       clearTimeout(this.timeoutTable[url]);
 
@@ -310,6 +314,7 @@ export default class Sitemapper {
 
         // Fail and log error
         return {
+          url: sitemapUrl,
           sites: [],
           errors: [
             {
@@ -349,7 +354,7 @@ export default class Sitemapper {
             } else {
               let fields = {};
               if (this.fields.sitemap) {
-                fields.sitemap = url;
+                fields.sitemap = sitemapUrl;
               }
               for (const [field, active] of Object.entries(this.fields)) {
                 if (active && site[field]) {
@@ -361,6 +366,7 @@ export default class Sitemapper {
           });
 
         return {
+          url: sitemapUrl,
           sites,
           errors: [],
         };
@@ -392,6 +398,7 @@ export default class Sitemapper {
           .reduce((prev, { errors }) => [...prev, ...errors], []);
 
         return {
+          url: sitemapUrl,
           sites,
           errors,
         };
@@ -414,6 +421,7 @@ export default class Sitemapper {
 
       // Fail and log error
       return {
+        url: sitemapUrl,
         sites: [],
         errors: [
           {
