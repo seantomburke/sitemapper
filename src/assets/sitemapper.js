@@ -65,7 +65,6 @@ export default class Sitemapper {
   async fetch(url = this.url) {
     // initialize empty variables
     let results = {
-      url: '',
       sites: [],
       errors: [],
     };
@@ -89,7 +88,7 @@ export default class Sitemapper {
     }
 
     return {
-      url,
+      url: results.redirectedUrl ?? url,
       sites: results.sites || [],
       errors: results.errors || [],
     };
@@ -235,7 +234,11 @@ export default class Sitemapper {
       const data = parser.parse(responseBody.toString());
 
       // return the results
-      return { error: null, data };
+      return {
+        error: null,
+        data,
+        redirectedUrl: response.redirectUrls.length ? response.url : undefined,
+      };
     } catch (error) {
       // If the request was canceled notify the user of the timeout
       if (error.name === 'CancelError') {
@@ -284,7 +287,7 @@ export default class Sitemapper {
    */
   async crawl(url, retryIndex = 0) {
     try {
-      const { error, data } = await this.parse(url);
+      const { error, data, redirectedUrl } = await this.parse(url);
       // The promise resolved, remove the timeout
       clearTimeout(this.timeoutTable[url]);
 
@@ -361,6 +364,7 @@ export default class Sitemapper {
           });
 
         return {
+          redirectedUrl,
           sites,
           errors: [],
         };
@@ -392,6 +396,7 @@ export default class Sitemapper {
           .reduce((prev, { errors }) => [...prev, ...errors], []);
 
         return {
+          redirectedUrl,
           sites,
           errors,
         };
@@ -492,6 +497,7 @@ export default class Sitemapper {
  *
  * @property {Error} error that either comes from fast-xml-parser or `got` or custom error
  * @property {Object} data
+ * @property {string} [redirectedUrl] - final URL after a successful redirect
  * @property {string} data.url - URL of sitemap
  * @property {Array} data.urlset - Array of returned URLs
  * @property {string} data.urlset.url - single Url
@@ -515,7 +521,7 @@ export default class Sitemapper {
  *
  * @typedef {Object} SitesData
  *
- * @property {string} url - the original url used to query the data
+ * @property {string} url - the final URL if the requested sitemap redirects successfully, otherwise the requested URL
  * @property {SitesArray} sites
  * @property {ErrorDataArray} errors
  * @example {

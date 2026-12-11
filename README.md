@@ -62,6 +62,9 @@ sitemap
   .catch((error) => console.error(error));
 ```
 
+The `url` returned by `fetch()` is the final URL when the requested sitemap
+redirects successfully. Redirects followed for child sitemaps do not change it.
+
 ### CLI Usage
 
 You can also use Sitemapper directly from the command line:
