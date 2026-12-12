@@ -37,6 +37,11 @@ export type SitemapperField =
 
 export type SitemapperFields = { [name in SitemapperField]?: boolean };
 
+export interface SitemapperProxyAgents {
+  http?: HttpProxyAgent;
+  https?: HttpsProxyAgent;
+}
+
 export interface SitemapperOptions {
   concurrency?: number;
   debug?: boolean;
@@ -47,7 +52,7 @@ export interface SitemapperOptions {
   timeout?: number;
   url?: string;
   fields?: SitemapperFields;
-  proxyAgent?: HttpProxyAgent | HttpsProxyAgent;
+  proxyAgent?: SitemapperProxyAgents;
   exclusions?: RegExp[];
 }
 
@@ -62,7 +67,7 @@ declare class Sitemapper {
   retries?: number;
   rejectUnauthorized?: boolean;
   exclusions?: RegExp[];
-  proxyAgent?: any;
+  proxyAgent?: SitemapperProxyAgents;
   timeoutTable: { [url: string]: NodeJS.Timeout };
 
   constructor(options?: SitemapperOptions);
