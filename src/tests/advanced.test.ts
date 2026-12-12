@@ -1,6 +1,7 @@
 import 'async';
 import 'assert';
 import 'should';
+import { createServer } from 'node:http';
 
 import Sitemapper from '../../lib/assets/sitemapper.js';
 
@@ -9,6 +10,65 @@ describe('Sitemapper Advanced Tests', function () {
 
   beforeEach(() => {
     sitemapper = new Sitemapper();
+  });
+
+  describe('redirected sitemap URLs', function () {
+    it('should retain the final URL for parsed, invalid, and non-200 responses', async function () {
+      const server = createServer((request, response) => {
+        if (request.url === '/redirected-sitemap.xml') {
+          response.writeHead(302, { Location: '/final-sitemap.xml' }).end();
+        } else if (request.url === '/final-sitemap.xml') {
+          response
+            .writeHead(200, { 'Content-Type': 'application/xml' })
+            .end(
+              '<urlset><url><loc>https://example.com/page</loc></url></urlset>'
+            );
+        } else if (request.url === '/redirected-corrupt-gzip.xml') {
+          response.writeHead(302, { Location: '/corrupt.xml.gz' }).end();
+        } else if (request.url === '/corrupt.xml.gz') {
+          response.writeHead(200).end(Buffer.from([0x1f, 0x8b, 0x00]));
+        } else if (request.url === '/redirected-204.xml') {
+          response.writeHead(302, { Location: '/no-content.xml' }).end();
+        } else if (request.url === '/no-content.xml') {
+          response.writeHead(204).end();
+        } else {
+          response.writeHead(404).end();
+        }
+      });
+
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+      );
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Could not determine local test server address');
+      }
+      const baseUrl = `http://127.0.0.1:${address.port}`;
+
+      try {
+        const mapper = new Sitemapper({
+          fields: { loc: true, sitemap: true },
+          retries: 0,
+        });
+        const parsed = await mapper.fetch(`${baseUrl}/redirected-sitemap.xml`);
+        parsed.url.should.equal(`${baseUrl}/final-sitemap.xml`);
+        parsed.sites[0].sitemap.should.equal(`${baseUrl}/final-sitemap.xml`);
+
+        const invalid = await mapper.fetch(
+          `${baseUrl}/redirected-corrupt-gzip.xml`
+        );
+        invalid.url.should.equal(`${baseUrl}/corrupt.xml.gz`);
+        invalid.errors.should.not.be.empty();
+
+        const noContent = await mapper.fetch(`${baseUrl}/redirected-204.xml`);
+        noContent.url.should.equal(`${baseUrl}/no-content.xml`);
+        noContent.errors.should.not.be.empty();
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve()))
+        );
+      }
+    });
   });
 
   describe('initializeTimeout', function () {

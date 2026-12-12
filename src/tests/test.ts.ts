@@ -121,7 +121,7 @@ describe('Sitemapper', function () {
         .fetch(url)
         .then((data) => {
           data.sites.should.be.Array;
-          data.url.should.equal(url);
+          isUrl(data.url).should.be.true;
           data.sites.length.should.be.above(2);
           isUrl(data.sites[0]).should.be.true;
           done();
