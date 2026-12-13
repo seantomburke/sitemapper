@@ -23,6 +23,14 @@ describe('Sitemapper Advanced Tests', function () {
             .end(
               '<urlset><url><loc>https://example.com/page</loc></url></urlset>'
             );
+        } else if (request.url === '/redirected-index.xml') {
+          response.writeHead(302, { Location: '/index.xml' }).end();
+        } else if (request.url === '/index.xml') {
+          response
+            .writeHead(200, { 'Content-Type': 'application/xml' })
+            .end(
+              `<sitemapindex><sitemap><loc>${baseUrl}/redirected-sitemap.xml</loc></sitemap></sitemapindex>`
+            );
         } else if (request.url === '/redirected-corrupt-gzip.xml') {
           response.writeHead(302, { Location: '/corrupt.xml.gz' }).end();
         } else if (request.url === '/corrupt.xml.gz') {
@@ -53,6 +61,10 @@ describe('Sitemapper Advanced Tests', function () {
         const parsed = await mapper.fetch(`${baseUrl}/redirected-sitemap.xml`);
         parsed.url.should.equal(`${baseUrl}/final-sitemap.xml`);
         parsed.sites[0].sitemap.should.equal(`${baseUrl}/final-sitemap.xml`);
+
+        const index = await mapper.fetch(`${baseUrl}/redirected-index.xml`);
+        index.url.should.equal(`${baseUrl}/index.xml`);
+        index.sites[0].sitemap.should.equal(`${baseUrl}/final-sitemap.xml`);
 
         const invalid = await mapper.fetch(
           `${baseUrl}/redirected-corrupt-gzip.xml`

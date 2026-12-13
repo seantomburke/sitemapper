@@ -62,6 +62,10 @@ sitemap
   .catch((error) => console.error(error));
 ```
 
+After redirects, `fetch()` reports the final URL of the requested sitemap in `url`.
+For a sitemap index, `url` identifies the index and the optional `sitemap` field
+on each site identifies the final URL of the child sitemap that listed it.
+
 ### CLI Usage
 
 You can also use Sitemapper directly from the command line:

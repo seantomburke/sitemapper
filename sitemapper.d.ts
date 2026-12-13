@@ -9,6 +9,7 @@ export interface SitemapperSiteData {
 }
 
 export interface SitemapperResponse {
+  /** The final URL of the root sitemap or index, falling back to the requested URL. */
   url: string;
   sites: string[] | SitemapperSiteData[];
   errors: SitemapperErrorData[];
