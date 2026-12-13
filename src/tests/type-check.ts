@@ -28,9 +28,11 @@ async function testTypes() {
       retries: 0,
       debug: true,
       rejectUnauthorized: false,
-      proxyAgent: new HttpsProxyAgent({
-        proxy: 'http://localhost:8080',
-      }),
+      proxyAgent: {
+        https: new HttpsProxyAgent({
+          proxy: 'http://localhost:8080',
+        }),
+      },
       exclusions: [/test/],
     };
     const sitemapperWithOptions = new Sitemapper(options);

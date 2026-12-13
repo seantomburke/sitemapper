@@ -62,8 +62,9 @@ sitemap
   .catch((error) => console.error(error));
 ```
 
-The `url` returned by `fetch()` is the final URL when the requested sitemap
-redirects successfully. Redirects followed for child sitemaps do not change it.
+After redirects, `fetch()` reports the final URL of the requested sitemap in `url`.
+For a sitemap index, `url` identifies the index and the optional `sitemap` field
+on each site identifies the final URL of the child sitemap that listed it.
 
 ### CLI Usage
 
@@ -129,9 +130,11 @@ const sitemapper = new Sitemapper({
   concurrency: 5,
   retries: 2,
   debug: true,
-  proxyAgent: new HttpsProxyAgent({
-    proxy: 'http://localhost:8080',
-  }),
+  proxyAgent: {
+    https: new HttpsProxyAgent({
+      proxy: 'http://localhost:8080',
+    }),
+  },
   requestHeaders: {
     'User-Agent': 'Mozilla/5.0 (compatible; SitemapperBot/1.0)',
   },
@@ -212,9 +215,9 @@ Sitemapper can be customized with the following options:
     </tr>
     <tr>
       <td><code>proxyAgent</code></td>
-      <td>HttpProxyAgent | HttpsProxyAgent</td>
+      <td>Object</td>
       <td><code>undefined</code></td>
-      <td>Instance of <code>hpagent</code> for proxy support</td>
+      <td>Got-compatible agent object; set <code>http</code> and/or <code>https</code> to an <code>hpagent</code> instance for that protocol</td>
     </tr>
     <tr>
       <td><code>exclusions</code></td>

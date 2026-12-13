@@ -9,7 +9,7 @@ export interface SitemapperSiteData {
 }
 
 export interface SitemapperResponse {
-  /** The final URL if the requested sitemap redirects successfully, otherwise the requested URL. */
+  /** The final URL of the root sitemap or index, falling back to the requested URL. */
   url: string;
   sites: string[] | SitemapperSiteData[];
   errors: SitemapperErrorData[];
@@ -38,6 +38,11 @@ export type SitemapperField =
 
 export type SitemapperFields = { [name in SitemapperField]?: boolean };
 
+export interface SitemapperProxyAgents {
+  http?: HttpProxyAgent;
+  https?: HttpsProxyAgent;
+}
+
 export interface SitemapperOptions {
   concurrency?: number;
   debug?: boolean;
@@ -48,7 +53,7 @@ export interface SitemapperOptions {
   timeout?: number;
   url?: string;
   fields?: SitemapperFields;
-  proxyAgent?: HttpProxyAgent | HttpsProxyAgent;
+  proxyAgent?: SitemapperProxyAgents;
   exclusions?: RegExp[];
 }
 
@@ -63,7 +68,7 @@ declare class Sitemapper {
   retries?: number;
   rejectUnauthorized?: boolean;
   exclusions?: RegExp[];
-  proxyAgent?: any;
+  proxyAgent?: SitemapperProxyAgents;
   timeoutTable: { [url: string]: NodeJS.Timeout };
 
   constructor(options?: SitemapperOptions);
