@@ -26,6 +26,7 @@ export default class Sitemapper {
    * @params {integer} [options.retries] - The maximum number of retries to attempt when crawling fails (e.g. 1 for 1 retry, 2 attempts in total)
    * @params {boolean} [options.rejectUnauthorized] - If true (default), it will throw on invalid certificates, such as expired or self-signed ones.
    * @params {lastmod} [options.lastmod] - the minimum lastmod value for urls
+   * @params {boolean} [options.includeNoLastmod] - If true, urls without a valid lastmod are kept when options.lastmod is set. They are left out by default.
    * @params {Object} [options.proxyAgent] - Got-compatible agent object with optional http and https hpagent instances
    * @params {Array<RegExp>} [options.exclusions] - Array of regex patterns to exclude URLs
    *
@@ -42,6 +43,7 @@ export default class Sitemapper {
     this.timeout = settings.timeout || 15000;
     this.timeoutTable = {};
     this.lastmod = settings.lastmod || 0;
+    this.includeNoLastmod = settings.includeNoLastmod || false;
     this.requestHeaders = settings.requestHeaders;
     this.debug = settings.debug;
     this.concurrency = settings.concurrency || 10;
@@ -343,8 +345,9 @@ export default class Sitemapper {
         const sites = urlArray
           .filter((site) => {
             if (this.lastmod === 0) return true;
-            if (site.lastmod === undefined) return false;
             const modified = new Date(site.lastmod).getTime();
+            // A missing or invalid lastmod can't be compared
+            if (Number.isNaN(modified)) return this.includeNoLastmod;
 
             return modified >= this.lastmod;
           })
