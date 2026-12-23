@@ -7,8 +7,7 @@
  */
 
 import { XMLParser } from 'fast-xml-parser';
-import got from 'got';
-import zlib from 'zlib';
+import { gunzip, request } from '#request';
 import pLimit from 'p-limit';
 
 /**
@@ -196,7 +195,7 @@ export default class Sitemapper {
     let responseUrl;
     try {
       // create a request Promise with the url and request options
-      const requester = got.get(url, requestOptions);
+      const requester = request(url, requestOptions);
 
       // initialize the timeout method based on the URL, and pass the request object.
       this.initializeTimeout(url, requester);
@@ -225,7 +224,7 @@ export default class Sitemapper {
         response.body[0] === 0x1f &&
         response.body[1] === 0x8b
       ) {
-        responseBody = zlib.gunzipSync(response.body);
+        responseBody = await gunzip(response.body);
       }
 
       // Parse XML using fast-xml-parser
@@ -235,7 +234,7 @@ export default class Sitemapper {
         removeNSPrefix: true,
       });
 
-      const data = parser.parse(responseBody.toString());
+      const data = parser.parse(new TextDecoder().decode(responseBody));
 
       // return the results
       return { error: null, data, url: responseUrl };

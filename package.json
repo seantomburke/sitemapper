@@ -22,6 +22,12 @@
     "sitemapper.d.ts"
   ],
   "main": "./lib/assets/sitemapper.js",
+  "imports": {
+    "#request": {
+      "workerd": "./lib/assets/request.workerd.js",
+      "default": "./lib/assets/request.js"
+    }
+  },
   "types": "./sitemapper.d.ts",
   "repository": {
     "type": "git",

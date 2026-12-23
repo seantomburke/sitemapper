@@ -352,6 +352,26 @@ Found URLs:
 
 The CLI accepts a sitemap URL and does not currently support command-line options. Use the JavaScript API to configure the request timeout, fields, concurrency, or other advanced options.
 
+## ☁️ Cloudflare Workers
+
+Sitemapper also runs in [Cloudflare Workers](https://developers.cloudflare.com/workers/), with or without the `nodejs_compat` flag:
+
+```javascript
+import Sitemapper from 'sitemapper';
+
+export default {
+  async fetch() {
+    const sitemapper = new Sitemapper();
+    const { sites } = await sitemapper.fetch('https://example.com/sitemap.xml');
+    return Response.json(sites);
+  },
+};
+```
+
+Workers can't use a proxy or accept invalid certificates. With `proxyAgent`, every request returns an `UnsupportedOptionError`. `rejectUnauthorized: false` has no effect.
+
+Each sitemap of an index is a separate request, which counts towards the [limit of your plan](https://developers.cloudflare.com/workers/platform/limits/#subrequests).
+
 ## 🤝 Contributing
 
 Contributions from experienced engineers are highly valued. When contributing, please consider:
