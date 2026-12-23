@@ -233,6 +233,10 @@ export default class Sitemapper {
         isArray: (tagName) =>
           ['sitemap', 'url'].some((value) => value === tagName),
         removeNSPrefix: true,
+        // Returning null keeps the text as is. Otherwise a title like "007"
+        // would be parsed into the number 7.
+        tagValueProcessor: (tagName, value) =>
+          ['title', 'caption', 'description'].includes(tagName) ? null : value,
       });
 
       const data = parser.parse(responseBody.toString());
@@ -328,16 +332,16 @@ export default class Sitemapper {
             },
           ],
         };
-      } else if (data && data.urlset && data.urlset.url) {
+      } else if (data && data.urlset !== undefined) {
         // Handle URLs found inside the sitemap
         if (this.debug) {
           console.debug(`Urlset found during "crawl('${url}')"`);
         }
 
+        // An empty <urlset> is parsed into an empty string, without a url key
+        const urls = data.urlset.url || [];
         // Convert single object to array if needed
-        const urlArray = Array.isArray(data.urlset.url)
-          ? data.urlset.url
-          : [data.urlset.url];
+        const urlArray = Array.isArray(urls) ? urls : [urls];
 
         // Begin filtering the urls
         const sites = urlArray
@@ -360,8 +364,9 @@ export default class Sitemapper {
                 fields.sitemap = sitemapUrl;
               }
               for (const [field, active] of Object.entries(this.fields)) {
-                if (active && site[field]) {
-                  fields[field] = site[field];
+                const value = active && this.getFieldValue(site, field);
+                if (value) {
+                  fields[field] = value;
                 }
               }
               return fields;
@@ -373,13 +378,13 @@ export default class Sitemapper {
           sites,
           errors: [],
         };
-      } else if (data && data.sitemapindex) {
+      } else if (data && data.sitemapindex !== undefined) {
         // Handle child sitemaps found inside the active sitemap
         if (this.debug) {
           console.debug(`Additional sitemap found during "crawl('${url}')"`);
         }
         // Map each child url into a promise to create an array of promises
-        const sitemap = data.sitemapindex.sitemap
+        const sitemap = (data.sitemapindex.sitemap || [])
           .map((map) => map.loc)
           .filter((url) => {
             return !this.isExcluded(url);
@@ -468,6 +473,28 @@ export default class Sitemapper {
   }
 
   /**
+   * Reads the value of a field from a parsed url entry.
+   *
+   * Namespace prefixes are removed while parsing, so the value of `image:title`
+   * is found at `image.title`. A url can list several images or videos. Those
+   * return one value for each, with undefined for the ones without the tag, so
+   * that the same index refers to the same image in every `image:*` field.
+   *
+   * @private
+   * @param {Object} site - the parsed url entry
+   * @param {string} field - the name of the field (e.g. 'lastmod' or 'image:loc')
+   * @returns {*} undefined when the entry doesn't have the field
+   */
+  getFieldValue(site, field) {
+    const [group, tagName] = field.split(':');
+    if (!tagName || site[field] || !site[group]) return site[field];
+
+    const values = [].concat(site[group]).map((entry) => entry[tagName]);
+    if (values.length === 1) return values[0];
+    return values.some((value) => value) ? values : undefined;
+  }
+
+  /**
    * Checks if a urls is excluded based on the exclusion patterns.
    *
    * @param {string} url - The URL to check.
@@ -475,7 +502,11 @@ export default class Sitemapper {
    */
   isExcluded(url) {
     if (this.exclusions.length === 0) return false;
-    return this.exclusions.some((pattern) => pattern.test(url));
+    // Unlike test(), search() ignores the lastIndex that patterns with a g or y
+    // flag keep between calls, which made them skip every other match.
+    return this.exclusions.some(
+      (pattern) => String(url).search(pattern) !== -1
+    );
   }
 }
 
