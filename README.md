@@ -114,6 +114,29 @@ async function parseSitemap() {
 parseSitemap();
 ```
 
+### Large Sitemaps
+
+`fetch()` collects all URLs before it returns. To keep memory use low, loop over `iterate()` instead. It yields the URLs one at a time and only keeps a single sitemap in memory:
+
+```javascript
+import Sitemapper from 'sitemapper';
+
+const sitemapper = new Sitemapper({
+  url: 'https://www.google.com/sitemap.xml',
+});
+
+try {
+  for await (const url of sitemapper.iterate()) {
+    console.log(url);
+  }
+} catch (error) {
+  // Thrown after the last URL if some of the sitemaps could not be loaded
+  console.error(error.message, error.errors);
+}
+```
+
+The sitemaps of an index are loaded one after the other, when the loop gets to them, so leaving the loop early skips the rest. `fetch()` is faster if you need all URLs, because it loads up to `concurrency` sitemaps at once.
+
 ### Advanced Example with Proxy
 
 ```javascript

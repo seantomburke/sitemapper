@@ -45,6 +45,12 @@ async function testTypes() {
     const data = await sitemapper.fetch();
     console.log(`Fetched ${data.sites.length} sites from ${data.url}`);
 
+    // Check iterate method and the type of the yielded sites
+    for await (const site of sitemapper.iterate()) {
+      const url: string = site;
+      console.log(`- ${url}`);
+    }
+
     // Check sites array type
     const sites = data.sites;
     sites.forEach((site) => {

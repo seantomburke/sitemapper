@@ -73,7 +73,11 @@ declare class Sitemapper {
   constructor(options?: SitemapperOptions);
 
   private initializeTimeout(url: string, requester: any): void;
-  private crawl(url: string, retryIndex?: number): Promise<any>;
+  private crawl(
+    url: string,
+    retryIndex?: number,
+    options?: { follow?: boolean }
+  ): Promise<any>;
   private parse(url: string): Promise<any>;
   isExcluded(url: string): boolean;
 
@@ -91,6 +95,19 @@ declare class Sitemapper {
   fetch(
     url?: string
   ): Promise<Omit<SitemapperResponse, 'sites'> & { sites: string[] }>;
+
+  /**
+   * Gets the sites from a sitemap.xml one at a time, with only a single sitemap
+   * in memory. Throws an AggregateError after the last site if some sitemaps
+   * could not be loaded.
+   *
+   * @param url URL to the sitemap.xml file
+   */
+  iterate(
+    this: Sitemapper & { fields: object },
+    url?: string
+  ): AsyncGenerator<SitemapperSiteData, void, undefined>;
+  iterate(url?: string): AsyncGenerator<string, void, undefined>;
 
   /**
    * @deprecated Use fetch() instead.
