@@ -320,6 +320,33 @@ For the `fields` option, specify which fields to include by setting them to `tru
 ];
 ```
 
+## ✅ Validating Sitemaps
+
+`fetch()` is forgiving and returns every URL it can find. To check whether a file follows the [sitemap protocol](https://www.sitemaps.org/protocol.html), use `validate()`:
+
+```javascript
+const { valid, errors } = await sitemapper.validate(
+  'https://example.com/sitemap.xml'
+);
+
+// valid: false
+// errors: [
+//   {
+//     type: 'InvalidSitemapError',
+//     message: '<url> 1: <priority> must be a number from 0.0 to 1.0, found "5"',
+//     loc: 'https://example.com/about',
+//   },
+// ]
+```
+
+Each error has one of these types:
+
+- `InvalidXMLError`: the file is not valid XML, for example because of an unescaped `&`. The error includes the `line`.
+- `InvalidSitemapError`: the file breaks a rule of the protocol, such as the tags it allows, the format of their values, or the limit of 50,000 URLs and 50 MB.
+- `HTTPError`, `CancelError` and other request errors, as returned by `fetch()`.
+
+Only the given file is checked, not the sitemaps listed in an index. The contents of extensions, such as image and video tags, are ignored.
+
 ## 🧩 CLI Usage
 
 Sitemapper includes a simple CLI tool for basic sitemap parsing directly from the command line:

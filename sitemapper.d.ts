@@ -42,6 +42,24 @@ export interface SitemapperProxyAgents {
   https?: HttpsProxyAgent;
 }
 
+export interface SitemapperValidationError {
+  /**
+   * `InvalidXMLError` for syntax errors, `InvalidSitemapError` for violations of
+   * the sitemap protocol, or the type of a request error such as `HTTPError`
+   */
+  type: string;
+  message: string;
+  /** The line of a syntax error */
+  line?: number;
+  /** The URL of the entry that has the error */
+  loc?: string;
+}
+
+export interface SitemapperValidation {
+  valid: boolean;
+  errors: SitemapperValidationError[];
+}
+
 export interface SitemapperOptions {
   concurrency?: number;
   debug?: boolean;
@@ -76,6 +94,14 @@ declare class Sitemapper {
   private crawl(url: string, retryIndex?: number): Promise<any>;
   private parse(url: string): Promise<any>;
   isExcluded(url: string): boolean;
+
+  /**
+   * Checks a sitemap or sitemap index against the sitemap protocol. The
+   * sitemaps that an index lists are not loaded.
+   *
+   * @param url URL to the sitemap.xml file
+   */
+  validate(url?: string): Promise<SitemapperValidation>;
 
   /**
    * Gets the sites from a sitemap.xml with a given URL

@@ -40,6 +40,13 @@ async function testTypes() {
       `Created sitemapper with options for ${sitemapperWithOptions.url}`
     );
 
+    // Check validate method and return type
+    const validation = await sitemapper.validate();
+    validation.errors.forEach(({ type, message, line, loc }) => {
+      const position: string | number | undefined = loc || line;
+      console.error(`${type}: ${message} (${position})`);
+    });
+
     // Check fetch method and return type
     console.log(`Fetching sitemap from: ${sitemapper.url}`);
     const data = await sitemapper.fetch();

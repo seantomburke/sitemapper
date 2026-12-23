@@ -10,6 +10,7 @@ import { XMLParser } from 'fast-xml-parser';
 import got from 'got';
 import zlib from 'zlib';
 import pLimit from 'p-limit';
+import validateSitemap from './validate.js';
 
 /**
  * @typedef {Object} Sitemapper
@@ -194,6 +195,7 @@ export default class Sitemapper {
     };
 
     let responseUrl;
+    let body;
     try {
       // create a request Promise with the url and request options
       const requester = got.get(url, requestOptions);
@@ -227,6 +229,7 @@ export default class Sitemapper {
       ) {
         responseBody = zlib.gunzipSync(response.body);
       }
+      body = responseBody;
 
       // Parse XML using fast-xml-parser
       const parser = new XMLParser({
@@ -238,7 +241,7 @@ export default class Sitemapper {
       const data = parser.parse(responseBody.toString());
 
       // return the results
-      return { error: null, data, url: responseUrl };
+      return { error: null, data, body, url: responseUrl };
     } catch (error) {
       // If the request was canceled notify the user of the timeout
       if (error.name === 'CancelError') {
@@ -262,6 +265,7 @@ export default class Sitemapper {
       return {
         error: `Error occurred: ${error.name}`,
         data: error,
+        body,
         url: (error.response && error.response.url) || responseUrl,
       };
     }
@@ -443,6 +447,30 @@ export default class Sitemapper {
   }
 
   /**
+   * Checks a sitemap or sitemap index against the sitemap protocol. The sitemaps that an index
+   * lists are not loaded.
+   *
+   * @public
+   * @param {string} [url] - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml)
+   * @returns {Promise<ValidationData>}
+   * @example const { valid, errors } = await sitemapper.validate('https://example.com/sitemap.xml');
+   */
+  async validate(url = this.url) {
+    let result;
+    let retries = 0;
+    do {
+      result = await this.parse(url);
+      clearTimeout(this.timeoutTable[url]);
+    } while (!result.body && retries++ < this.retries);
+
+    const { body, data, error } = result;
+    const errors = body
+      ? validateSitemap(body)
+      : [{ type: data.name || 'UnknownStateError', message: error }];
+    return { valid: errors.length === 0, errors };
+  }
+
+  /**
    * Gets the sites from a sitemap.xml with a given URL
    *
    * @deprecated
@@ -502,6 +530,7 @@ export default class Sitemapper {
  * @typedef {Object} ParseData
  *
  * @property {Error} error that either comes from fast-xml-parser or `got` or custom error
+ * @property {Uint8Array} [body] - the decompressed response
  * @property {Object} data
  * @property {string} data.url - URL of sitemap
  * @property {Array} data.urlset - Array of returned URLs
@@ -546,6 +575,25 @@ export default class Sitemapper {
  *        url: 'https://www.walmart.com/sitemap_tp2.xml',
  *        retries: 0
  *      },
+ *   ]
+ * }
+ */
+
+/**
+ * Result of this.validate()
+ *
+ * @typedef {Object} ValidationData
+ *
+ * @property {boolean} valid
+ * @property {Array<{type: string, message: string, line?: number, loc?: string}>} errors
+ * @example {
+ *   valid: false,
+ *   errors: [
+ *     {
+ *       type: 'InvalidSitemapError',
+ *       message: '<url> 1: <priority> must be a number from 0.0 to 1.0, found "5"',
+ *       loc: 'https://linkedin.com/project1'
+ *     }
  *   ]
  * }
  */

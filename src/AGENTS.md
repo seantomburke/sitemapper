@@ -5,6 +5,7 @@ Read this file when changing the implementation or tests.
 ## Implementation
 
 - The main `Sitemapper` implementation is in `assets/sitemapper.js`.
+- The rules of the sitemap protocol for `validate()` are in `assets/validate.js`. `fetch()` doesn't enforce them.
 - `fetch()` is the public entry point; `parse()` handles requests and XML parsing, while `crawl()` follows sitemap indexes recursively.
 - HTTP requests use `got` with configurable timeout and retry behavior. Proxy support uses `hpagent`.
 - HTTP content encoding is handled by `got`; raw `.gz` sitemap files are detected by magic bytes and decompressed with `zlib.gunzipSync`.
