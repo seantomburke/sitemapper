@@ -28,6 +28,7 @@ export default class Sitemapper {
    * @params {lastmod} [options.lastmod] - the minimum lastmod value for urls
    * @params {Object} [options.proxyAgent] - Got-compatible agent object with optional http and https hpagent instances
    * @params {Array<RegExp>} [options.exclusions] - Array of regex patterns to exclude URLs
+   * @params {boolean} [options.includeSitemaps] - If true, the results also contain a `sitemaps` array with the result of each sitemap in a sitemap index
    *
    * @example let sitemap = new Sitemapper({
    *   url: 'https://wp.seantburke.com/sitemap.xml',
@@ -51,6 +52,7 @@ export default class Sitemapper {
     this.fields = settings.fields || false;
     this.proxyAgent = settings.proxyAgent || {};
     this.exclusions = settings.exclusions || [];
+    this.includeSitemaps = settings.includeSitemaps || false;
   }
 
   /**
@@ -92,6 +94,7 @@ export default class Sitemapper {
       url: results.url || url,
       sites: results.sites || [],
       errors: results.errors || [],
+      ...(this.includeSitemaps && { sitemaps: results.sitemaps || [] }),
     };
   }
 
@@ -404,6 +407,12 @@ export default class Sitemapper {
           url: sitemapUrl,
           sites,
           errors,
+          ...(this.includeSitemaps && {
+            sitemaps: results.map((result) => ({
+              ...result,
+              sitemaps: result.sitemaps || [],
+            })),
+          }),
         };
       }
 
@@ -529,6 +538,7 @@ export default class Sitemapper {
  * @property {string} url - the original url used to query the data
  * @property {SitesArray} sites
  * @property {ErrorDataArray} errors
+ * @property {SitesData[]} [sitemaps] - the result of each sitemap in a sitemap index, only with the `includeSitemaps` option
  * @example {
  *   url: 'https://linkedin.com/sitemap.xml',
  *   sites: [
