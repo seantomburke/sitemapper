@@ -90,6 +90,18 @@ sitemap
   .catch((error) => console.error(error));
 ```
 
+### robots.txt Example
+
+Many sites list their sitemaps in `robots.txt`. Pass its URL to get the URLs from all of them:
+
+```javascript
+import Sitemapper from 'sitemapper';
+
+const sitemapper = new Sitemapper();
+
+const { sites } = await sitemapper.fetch('https://example.com/robots.txt');
+```
+
 ### Async/Await Example
 
 ```javascript
