@@ -24,6 +24,7 @@ async function testTypes() {
       url: 'https://test.com/sitemap.xml',
       timeout: 1000,
       lastmod: 0,
+      includeNoLastmod: true,
       concurrency: 1,
       retries: 0,
       debug: true,

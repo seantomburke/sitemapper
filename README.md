@@ -210,6 +210,12 @@ Sitemapper can be customized with the following options:
       <td>Only return URLs with lastmod timestamp newer than this value</td>
     </tr>
     <tr>
+      <td><code>includeNoLastmod</code></td>
+      <td>Boolean</td>
+      <td><code>false</code></td>
+      <td>When <code>lastmod</code> is set, also return URLs that have no valid lastmod</td>
+    </tr>
+    <tr>
       <td><code>proxyAgent</code></td>
       <td>Object</td>
       <td><code>undefined</code></td>

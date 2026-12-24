@@ -46,6 +46,7 @@ export interface SitemapperOptions {
   concurrency?: number;
   debug?: boolean;
   lastmod?: number;
+  includeNoLastmod?: boolean;
   rejectUnauthorized?: boolean;
   requestHeaders?: { [name: string]: string };
   retries?: number;
@@ -61,6 +62,7 @@ declare class Sitemapper {
   url: string;
   debug: boolean;
   lastmod: number;
+  includeNoLastmod: boolean;
   fields?: { [name: string]: boolean };
   requestHeaders?: { [name: string]: string };
   concurrency?: number;
