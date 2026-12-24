@@ -243,7 +243,7 @@ export default class Sitemapper {
       // If the request was canceled notify the user of the timeout
       if (error.name === 'CancelError') {
         return {
-          error: `Request timed out after ${this.timeout} milliseconds for url: '${url}'`,
+          error: `Request timed out after ${this.timeout} milliseconds for url: '${withoutCredentials(url)}'`,
           data: error,
           url: (error.response && error.response.url) || responseUrl,
         };
@@ -291,7 +291,7 @@ export default class Sitemapper {
   async crawl(url, retryIndex = 0) {
     try {
       const { error, data, url: responseUrl } = await this.parse(url);
-      const sitemapUrl = responseUrl || url;
+      const sitemapUrl = withoutCredentials(responseUrl || url);
       // The promise resolved, remove the timeout
       clearTimeout(this.timeoutTable[url]);
 
@@ -323,7 +323,7 @@ export default class Sitemapper {
             {
               type: data.name,
               message: error,
-              url,
+              url: withoutCredentials(url),
               retries: retryIndex,
             },
           ],
@@ -383,7 +383,8 @@ export default class Sitemapper {
           .map((map) => map.loc)
           .filter((url) => {
             return !this.isExcluded(url);
-          });
+          })
+          .map((loc) => inheritCredentials(loc, responseUrl || url));
 
         // Parse all child urls within the concurrency limit in the settings
         const limit = pLimit(this.concurrency);
@@ -428,7 +429,7 @@ export default class Sitemapper {
         sites: [],
         errors: [
           {
-            url,
+            url: withoutCredentials(url),
             type: data.name || 'UnknownStateError',
             message: 'An unknown error occurred.',
             retries: retryIndex,
@@ -476,6 +477,50 @@ export default class Sitemapper {
   isExcluded(url) {
     if (this.exclusions.length === 0) return false;
     return this.exclusions.some((pattern) => pattern.test(url));
+  }
+}
+
+/**
+ * Adds the username and password of a sitemap index to the url of one of its sitemaps. They are
+ * only shared within the same origin, so that an index can't send them to another site.
+ *
+ * @param {string} url - the url of the sitemap
+ * @param {string} indexUrl - the url of the index that lists it
+ * @returns {string}
+ */
+function inheritCredentials(url, indexUrl) {
+  try {
+    const child = new URL(url);
+    const index = new URL(indexUrl);
+    if (!index.username && !index.password) return url;
+    if (child.username || child.password) return url;
+    if (child.origin !== index.origin) return url;
+
+    child.username = index.username;
+    child.password = index.password;
+    return child.href;
+  } catch {
+    // Leave invalid urls as they are, the request reports them
+    return url;
+  }
+}
+
+/**
+ * Removes the username and password from a url, to keep them out of the results.
+ *
+ * @param {string} url
+ * @returns {string}
+ */
+function withoutCredentials(url) {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.username && !parsed.password) return url;
+
+    parsed.username = '';
+    parsed.password = '';
+    return parsed.href;
+  } catch {
+    return url;
   }
 }
 

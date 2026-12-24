@@ -147,6 +147,31 @@ sitemapper
   .catch((error) => console.error(error));
 ```
 
+### Basic Authentication
+
+Pass the credentials in an `Authorization` header with the `requestHeaders` option:
+
+```javascript
+import Sitemapper from 'sitemapper';
+
+const credentials = Buffer.from('username:password').toString('base64');
+
+const sitemapper = new Sitemapper({
+  url: 'https://example.com/sitemap.xml',
+  requestHeaders: {
+    Authorization: `Basic ${credentials}`,
+  },
+});
+```
+
+This header is sent with every request, also to sitemaps on other hosts. If an index lists sitemaps from hosts you don't trust, put the credentials in the URL instead. They are only sent to the origin of that URL and are left out of the results:
+
+```javascript
+const { sites } = await sitemapper.fetch(
+  'https://username:password@example.com/sitemap.xml'
+);
+```
+
 ## ⚙️ Configuration Options
 
 Sitemapper can be customized with the following options:
