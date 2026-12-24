@@ -235,7 +235,7 @@ export default class Sitemapper {
         const data = {
           sitemapindex: { sitemap: urls.map((loc) => ({ loc })) },
         };
-        return { error: null, data, url: responseUrl };
+        return { error: null, data, body: responseBody, url: responseUrl };
       }
 
       // Parse XML using fast-xml-parser
