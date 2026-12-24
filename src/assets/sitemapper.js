@@ -1,3 +1,4 @@
+/* @ts-self-types="../../sitemapper.d.ts" */
 /**
  * Sitemap Parser
  *

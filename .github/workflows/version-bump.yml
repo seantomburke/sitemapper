@@ -91,3 +91,23 @@ jobs:
               fi
             fi
           done
+
+  publish-jsr:
+    needs: bump-release-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Required to authenticate with JSR
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.bump-release-publish.outputs.version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      # Does nothing if JSR already has this version
+      - name: Publish to JSR
+        env:
+          VERSION: ${{ needs.bump-release-publish.outputs.version }}
+        run: npx --yes jsr@^0.16.1 publish --set-version "$VERSION"
