@@ -57,7 +57,7 @@ export default class Sitemapper {
    * Gets the sites from a sitemap.xml with a given URL
    *
    * @public
-   * @param {string} [url] - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml)
+   * @param {string} [url] - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml), or the url of a robots.txt file that lists sitemaps
    * @returns {Promise<SitesData>}
    * @example sitemapper.fetch('example.xml')
    *  .then((sites) => console.log(sites));
@@ -228,6 +228,16 @@ export default class Sitemapper {
         responseBody = zlib.gunzipSync(response.body);
       }
 
+      // A robots.txt file lists sitemaps, just like a sitemap index
+      if (new URL(url).pathname.endsWith('/robots.txt')) {
+        const text = new TextDecoder().decode(responseBody);
+        const urls = this.parseRobotsTxt(text, responseUrl || url);
+        const data = {
+          sitemapindex: { sitemap: urls.map((loc) => ({ loc })) },
+        };
+        return { error: null, data, body: responseBody, url: responseUrl };
+      }
+
       // Parse XML using fast-xml-parser
       const parser = new XMLParser({
         isArray: (tagName) =>
@@ -265,6 +275,31 @@ export default class Sitemapper {
         url: (error.response && error.response.url) || responseUrl,
       };
     }
+  }
+
+  /**
+   * Finds the sitemaps that are listed in a robots.txt file.
+   *
+   * @private
+   * @param {string} text - the content of the file
+   * @param {string} baseUrl - the url of the file, to resolve relative urls
+   * @returns {string[]} the urls of the sitemaps, without duplicates
+   */
+  parseRobotsTxt(text, baseUrl) {
+    const urls = new Set();
+    for (const line of text.split(/[\r\n]+/)) {
+      // Names are case-insensitive and "#" starts a comment
+      const match = /^\s*sitemap\s*:([^#]*)/i.exec(line);
+      const value = match && match[1].trim();
+      if (!value) continue;
+      try {
+        urls.add(new URL(value, baseUrl).href);
+      } catch {
+        // Keep an invalid url, so that it is reported as an error when it is crawled
+        urls.add(value);
+      }
+    }
+    return [...urls];
   }
 
   /**
@@ -391,14 +426,11 @@ export default class Sitemapper {
           limit(() => this.crawl(site))
         );
 
-        // Make sure all the promises resolve then filter and reduce the array
+        // Make sure all the promises resolve then merge the results. A nested index can have
+        // both sites and errors, when only some of its sitemaps failed.
         const results = await Promise.all(promiseArray);
-        const sites = results
-          .filter((result) => result.errors.length === 0)
-          .reduce((prev, { sites }) => [...prev, ...sites], []);
-        const errors = results
-          .filter((result) => result.errors.length !== 0)
-          .reduce((prev, { errors }) => [...prev, ...errors], []);
+        const sites = results.flatMap((result) => result.sites);
+        const errors = results.flatMap((result) => result.errors);
 
         return {
           url: sitemapUrl,

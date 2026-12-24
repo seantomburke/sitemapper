@@ -80,7 +80,7 @@ declare class Sitemapper {
   /**
    * Gets the sites from a sitemap.xml with a given URL
    *
-   * @param url URL to the sitemap.xml file
+   * @param url URL to the sitemap.xml file, or to a robots.txt file that lists sitemaps
    */
   fetch(
     this: Sitemapper & { fields: object },
