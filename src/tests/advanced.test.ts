@@ -1,10 +1,9 @@
 import 'async';
 import 'assert';
 import 'should';
-import * as zlib from 'zlib';
+import { createServer } from 'node:http';
 
 import Sitemapper from '../../lib/assets/sitemapper.js';
-import { SitemapperResponse } from '../../sitemapper';
 
 describe('Sitemapper Advanced Tests', function () {
   let sitemapper: Sitemapper;
@@ -13,36 +12,61 @@ describe('Sitemapper Advanced Tests', function () {
     sitemapper = new Sitemapper();
   });
 
-  describe('decompressResponseBody', function () {
-    it('should correctly decompress gzipped content', async function () {
-      // Create a sample XML string
-      const xmlContent =
-        '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com</loc></url></urlset>';
+  describe('redirected sitemap URLs', function () {
+    it('should retain the final URL for parsed, invalid, and non-200 responses', async function () {
+      const server = createServer((request, response) => {
+        if (request.url === '/redirected-sitemap.xml') {
+          response.writeHead(302, { Location: '/final-sitemap.xml' }).end();
+        } else if (request.url === '/final-sitemap.xml') {
+          response
+            .writeHead(200, { 'Content-Type': 'application/xml' })
+            .end(
+              '<urlset><url><loc>https://example.com/page</loc></url></urlset>'
+            );
+        } else if (request.url === '/redirected-corrupt-gzip.xml') {
+          response.writeHead(302, { Location: '/corrupt.xml.gz' }).end();
+        } else if (request.url === '/corrupt.xml.gz') {
+          response.writeHead(200).end(Buffer.from([0x1f, 0x8b, 0x00]));
+        } else if (request.url === '/redirected-204.xml') {
+          response.writeHead(302, { Location: '/no-content.xml' }).end();
+        } else if (request.url === '/no-content.xml') {
+          response.writeHead(204).end();
+        } else {
+          response.writeHead(404).end();
+        }
+      });
 
-      // Compress it with gzip
-      const compressed = zlib.gzipSync(Buffer.from(xmlContent));
-
-      // Use the private decompressResponseBody method
-      const decompressed = await (sitemapper as any).decompressResponseBody(
-        compressed
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
       );
-
-      // Check the result
-      decompressed.toString().should.equal(xmlContent);
-    });
-
-    it('should handle decompression errors gracefully', async function () {
-      // Create invalid gzip content
-      const invalidGzip = Buffer.from('This is not valid gzip content');
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Could not determine local test server address');
+      }
+      const baseUrl = `http://127.0.0.1:${address.port}`;
 
       try {
-        // This should throw an error
-        await (sitemapper as any).decompressResponseBody(invalidGzip);
-        // If we get here, the test should fail
-        false.should.be.true(); // Force test to fail if no error is thrown
-      } catch (error) {
-        // We should get an error, which is expected
-        (error as Error).should.be.an.instanceOf(Error);
+        const mapper = new Sitemapper({
+          fields: { loc: true, sitemap: true },
+          retries: 0,
+        });
+        const parsed = await mapper.fetch(`${baseUrl}/redirected-sitemap.xml`);
+        parsed.url.should.equal(`${baseUrl}/final-sitemap.xml`);
+        parsed.sites[0].sitemap.should.equal(`${baseUrl}/final-sitemap.xml`);
+
+        const invalid = await mapper.fetch(
+          `${baseUrl}/redirected-corrupt-gzip.xml`
+        );
+        invalid.url.should.equal(`${baseUrl}/corrupt.xml.gz`);
+        invalid.errors.should.not.be.empty();
+
+        const noContent = await mapper.fetch(`${baseUrl}/redirected-204.xml`);
+        noContent.url.should.equal(`${baseUrl}/no-content.xml`);
+        noContent.errors.should.not.be.empty();
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve()))
+        );
       }
     });
   });
@@ -76,37 +100,6 @@ describe('Sitemapper Advanced Tests', function () {
       clearTimeout(
         (sitemapper as any).timeoutTable['https://example.com/timeout-test']
       );
-    });
-  });
-
-  describe('parse error handling', function () {
-    it('should handle network errors during parse', async function () {
-      // Store original fetch implementation
-      const originalFetch = global.fetch;
-
-      // Mock fetch to throw a network error
-      (global as any).fetch = () => {
-        const error = new Error('HTTP Error occurred');
-        error.name = 'HTTPError';
-        throw error;
-      };
-
-      try {
-        // Try to parse a URL
-        const result = await (sitemapper as any).parse(
-          'https://example.com/error-test'
-        );
-
-        // Check the result
-        result.should.have.property('error').which.is.a.String();
-        result.should.have.property('data').which.is.an.Object();
-        (result.data as any).should.have
-          .property('name')
-          .which.is.equal('HTTPError');
-      } finally {
-        // Restore the original fetch
-        (global as any).fetch = originalFetch;
-      }
     });
   });
 

@@ -126,9 +126,11 @@ const sitemapper = new Sitemapper({
   concurrency: 5,
   retries: 2,
   debug: true,
-  proxyAgent: new HttpsProxyAgent({
-    proxy: 'http://localhost:8080',
-  }),
+  proxyAgent: {
+    https: new HttpsProxyAgent({
+      proxy: 'http://localhost:8080',
+    }),
+  },
   requestHeaders: {
     'User-Agent': 'Mozilla/5.0 (compatible; SitemapperBot/1.0)',
   },
@@ -209,9 +211,9 @@ Sitemapper can be customized with the following options:
     </tr>
     <tr>
       <td><code>proxyAgent</code></td>
-      <td>HttpProxyAgent | HttpsProxyAgent</td>
+      <td>Object</td>
       <td><code>undefined</code></td>
-      <td>Instance of <code>hpagent</code> for proxy support</td>
+      <td>Got-compatible agent object; set <code>http</code> and/or <code>https</code> to an <code>hpagent</code> instance for that protocol</td>
     </tr>
     <tr>
       <td><code>exclusions</code></td>
@@ -348,13 +350,7 @@ Found URLs:
 
 ### CLI Options
 
-Currently, the CLI supports the `--timeout` parameter to set the request timeout in milliseconds:
-
-```bash
-npx sitemapper https://gosla.sh/sitemap.xml --timeout=5000
-```
-
-> **Note**: The CLI implementation is basic and does not yet support all options available in the JavaScript API. More advanced features like fields filtering, concurrency control, and different output formats require using the JavaScript API directly.
+The CLI accepts a sitemap URL and does not currently support command-line options. Use the JavaScript API to configure the request timeout, fields, concurrency, or other advanced options.
 
 ## 🤝 Contributing
 

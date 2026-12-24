@@ -1,4 +1,7 @@
 node_modules
+.env
+.env.*
+!.env.example
 npm-debug.log
 .DS_Store
 .idea
@@ -7,3 +10,5 @@ tmp
 lib
 .nyc_output
 coverage
+.claude/settings.local.json
+CLAUDE.local.md
