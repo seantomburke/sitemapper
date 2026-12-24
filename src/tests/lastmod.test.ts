@@ -10,6 +10,8 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>https://example.com/empty</loc><lastmod></lastmod></url>
   <url><loc>https://example.com/invalid</loc><lastmod>yesterday</lastmod></url>
   <url><loc>https://example.com/boolean</loc><lastmod>false</lastmod></url>
+  <url><loc>https://example.com/zero</loc><lastmod>0</lastmod></url>
+  <url><loc>https://example.com/small-number</loc><lastmod>0032</lastmod></url>
   <url><loc>https://example.com/new-year</loc><lastmod>2024</lastmod></url>
   <url><loc>https://example.com/old-year</loc><lastmod>2020</lastmod></url>
 </urlset>`;
@@ -45,12 +47,14 @@ describe('includeNoLastmod option', function () {
       'https://example.com/empty',
       'https://example.com/invalid',
       'https://example.com/boolean',
+      'https://example.com/zero',
+      'https://example.com/small-number',
       'https://example.com/new-year',
     ]);
   });
 
   it('should not filter anything when the lastmod option is not set', async function () {
     const sites = await fetchSites({ includeNoLastmod: false });
-    sites.should.have.length(8);
+    sites.should.have.length(10);
   });
 });

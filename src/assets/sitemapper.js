@@ -349,8 +349,10 @@ export default class Sitemapper {
             const lastmod =
               site.lastmod < 10000 ? String(site.lastmod) : site.lastmod;
             const modified = new Date(lastmod).getTime();
-            // A missing or invalid lastmod can't be compared
-            if (Number.isNaN(modified)) return this.includeNoLastmod;
+            // A missing or invalid lastmod can't be compared. Date would accept values like 0 or 32
+            if (Number.isNaN(modified) || site.lastmod < 1000) {
+              return this.includeNoLastmod;
+            }
 
             return modified >= this.lastmod;
           })
