@@ -20,7 +20,8 @@
     "hpagent",
     "sdch",
     "seantburke",
-    "sitemapper"
+    "sitemapper",
+    "workerd"
   ],
   "allowCompoundWords": true,
   "flagWords": [],
