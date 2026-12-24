@@ -14,7 +14,11 @@ export interface SitemapperResponse {
   errors: SitemapperErrorData[];
 }
 
-export type SitemapperResponseSite = { [name in SitemapperField]?: string };
+export type SitemapperResponseSite = {
+  [name in SitemapperField]?: name extends SitemapperMediaField
+    ? SitemapperMediaValue
+    : string;
+};
 
 export interface SitemapperErrorData {
   type: string;
@@ -22,18 +26,27 @@ export interface SitemapperErrorData {
   retries: number;
 }
 
-export type SitemapperField =
-  | 'loc'
-  | 'sitemap'
-  | 'lastmod'
-  | 'changefreq'
-  | 'priority'
+export type SitemapperMediaField =
   | 'image:loc'
   | 'image:title'
   | 'image:caption'
   | 'video:title'
   | 'video:description'
   | 'video:thumbnail_loc';
+
+/**
+ * A single value, or one value for each image or video when a URL lists several
+ * of them. Images and videos without the tag are undefined.
+ */
+export type SitemapperMediaValue = string | (string | undefined)[];
+
+export type SitemapperField =
+  | 'loc'
+  | 'sitemap'
+  | 'lastmod'
+  | 'changefreq'
+  | 'priority'
+  | SitemapperMediaField;
 
 export type SitemapperFields = { [name in SitemapperField]?: boolean };
 

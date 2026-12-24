@@ -291,6 +291,27 @@ For the `fields` option, specify which fields to include by setting them to `tru
   </tbody>
 </table>
 
+When a URL lists several images or videos, its `image:*` or `video:*` fields are arrays with one value for each of them. Images and videos without the tag are `undefined` in the array, so the same index always refers to the same image or video:
+
+```javascript
+// fields: { loc: true, 'image:loc': true, 'image:title': true }
+[
+  {
+    loc: 'https://example.com/one-image',
+    'image:loc': 'https://example.com/front.png',
+    'image:title': 'Front',
+  },
+  {
+    loc: 'https://example.com/two-images',
+    'image:loc': [
+      'https://example.com/front.png',
+      'https://example.com/back.png',
+    ],
+    'image:title': ['Front', undefined],
+  },
+];
+```
+
 #### Example Default Output (without fields)
 
 ```javascript

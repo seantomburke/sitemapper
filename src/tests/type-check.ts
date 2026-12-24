@@ -1,6 +1,7 @@
 import Sitemapper, {
   SitemapperOptions,
   SitemapperResponse,
+  SitemapperResponseSite,
   SitemapperErrorData,
 } from '../../sitemapper';
 // @ts-ignore
@@ -50,6 +51,13 @@ async function testTypes() {
     sites.forEach((site) => {
       console.log(`- ${site}`);
     });
+
+    // Image and video fields hold one value for each image or video
+    const media: SitemapperResponseSite[] = [
+      { loc: 'https://test.com/1', 'image:title': 'Only image' },
+      { loc: 'https://test.com/2', 'image:title': ['First', undefined] },
+    ];
+    console.log(media);
 
     // Check errors array type
     const errors = data.errors;
