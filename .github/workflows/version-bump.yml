@@ -27,13 +27,22 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - run: npm install -g npm@^11.5.1
       - run: npm ci
+      - name: Configure Git
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+      # Pull requests aren't checked for formatting, so fix it before the release.
+      # The commit is pushed together with the version bump.
+      - name: Format with Prettier
+        run: |
+          npm run lint:prettier:fix
+          if ! git diff --quiet; then
+            git commit --all --message "style: format with Prettier"
+          fi
       - run: npm test
       - name: Tag, publish, and bump version
         id: release
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-
           CURRENT_VERSION=$(node -p "require('./package.json').version.trim()")
           echo "version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
 

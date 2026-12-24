@@ -47,6 +47,7 @@ npx mocha ./lib/tests/coverage.test.js --grep "should properly get and set timeo
 - The project requires Node.js 18 or newer.
 - Use `npm run clean` to remove generated output before a fresh build.
 - Run `npm run lint:spell` after documentation edits to check project terminology.
+- Prettier isn't part of `npm run lint` or the pull request checks. The release workflow formats the code after a merge to master and commits the result.
 - Run `npm test` before proposing code changes for review.
 
 ## Change guidance
