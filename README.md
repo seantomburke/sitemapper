@@ -364,7 +364,8 @@ Contributions from experienced engineers are highly valued. When contributing, p
 - Add tests for your change
 - Update documentation and examples
 - Check for typos
-- Code should pass ESLint, Prettier, Spell Check and TypeScript checks
+- Code should pass ESLint, Spell Check and TypeScript checks
+- Don't worry about formatting, Prettier fixes it automatically after a PR is merged
 - Try not to bloat the main dependencies with new packages, dev dependencies are fine
 - If adding packages, make sure to run `npm install` with the latest NPM version to update package-lock.json
 
@@ -379,7 +380,7 @@ Contributions from experienced engineers are highly valued. When contributing, p
 
 For substantial changes, consider opening an issue for discussion before implementation.
 
-> **Note**: The CI pipeline enforces TypeScript type checking, linting rules, formatting standards, and test coverage thresholds.
+> **Note**: The CI pipeline enforces TypeScript type checking, linting rules, and test coverage thresholds.
 
 ## 📄 License
 
