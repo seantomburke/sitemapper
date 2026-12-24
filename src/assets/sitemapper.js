@@ -96,6 +96,50 @@ export default class Sitemapper {
   }
 
   /**
+   * Gets the sites from a sitemap.xml one at a time. Unlike fetch(), which collects all sites
+   * first, this only keeps a single sitemap in memory. The sitemaps of an index are loaded one
+   * after the other, when the loop gets to them.
+   *
+   * @public
+   * @param {string} [url] - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml)
+   * @yields {string|Object} the same values that fetch() returns in `sites`
+   * @throws {AggregateError} after the last site if some sitemaps could not be loaded. Its `errors`
+   *  are the same as the ones from fetch().
+   * @example for await (const site of sitemapper.iterate('https://example.com/sitemap.xml')) {
+   *   console.log(site);
+   * }
+   */
+  async *iterate(url = this.url) {
+    const errors = [];
+    const seen = new Set();
+    const queue = [url];
+
+    while (queue.length > 0) {
+      const next = queue.pop();
+      // An index can list a sitemap twice, or even itself
+      if (seen.has(next)) continue;
+      seen.add(next);
+
+      const result = await this.crawl(next, 0, { follow: false });
+      yield* result.sites;
+      errors.push(...result.errors);
+
+      // Add the last sitemap first, so that pop() returns them in the order of the index
+      const children = result.children || [];
+      for (let i = children.length - 1; i >= 0; i--) {
+        queue.push(children[i]);
+      }
+    }
+
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        `Failed to load ${errors.length} of ${seen.size} sitemaps`
+      );
+    }
+  }
+
+  /**
    * Get the timeout
    *
    * @example console.log(sitemapper.timeout);
@@ -286,9 +330,11 @@ export default class Sitemapper {
    * @private
    * @param {string} url - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml)
    * @param {integer} retryIndex - number of retry attempts fro this URL (e.g. 0 for 1st attempt, 1 for second attempty etc.)
+   * @param {Object} [options]
+   * @param {boolean} [options.follow] - If false, the urls of child sitemaps are returned as `children` instead of being crawled
    * @returns {Promise<SitesData>}
    */
-  async crawl(url, retryIndex = 0) {
+  async crawl(url, retryIndex = 0, options = {}) {
     try {
       const { error, data, url: responseUrl } = await this.parse(url);
       const sitemapUrl = responseUrl || url;
@@ -306,7 +352,7 @@ export default class Sitemapper {
               }) ${url} due to ${data.name} on previous request`
             );
           }
-          return this.crawl(url, retryIndex + 1);
+          return this.crawl(url, retryIndex + 1, options);
         }
 
         if (this.debug) {
@@ -379,11 +425,15 @@ export default class Sitemapper {
           console.debug(`Additional sitemap found during "crawl('${url}')"`);
         }
         // Map each child url into a promise to create an array of promises
-        const sitemap = data.sitemapindex.sitemap
+        const sitemap = (data.sitemapindex.sitemap || [])
           .map((map) => map.loc)
           .filter((url) => {
             return !this.isExcluded(url);
           });
+
+        if (options.follow === false) {
+          return { url: sitemapUrl, sites: [], errors: [], children: sitemap };
+        }
 
         // Parse all child urls within the concurrency limit in the settings
         const limit = pLimit(this.concurrency);
@@ -416,7 +466,7 @@ export default class Sitemapper {
             }) ${url} due to ${data.name} on previous request`
           );
         }
-        return this.crawl(url, retryIndex + 1);
+        return this.crawl(url, retryIndex + 1, options);
       }
       if (this.debug) {
         console.error(`Unknown state during "crawl('${url})'":`, error, data);
