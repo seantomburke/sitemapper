@@ -149,6 +149,24 @@ describe('iterate', function () {
     );
   });
 
+  it('should continue after an index without sitemaps', async function () {
+    await withServer(
+      (baseUrl) => ({
+        '/index.xml': sitemapIndex(`${baseUrl}/broken.xml`, `${baseUrl}/a.xml`),
+        '/broken.xml': '<sitemapindex><broken/></sitemapindex>',
+        '/a.xml': urlset('https://example.com/a'),
+      }),
+      async (baseUrl) => {
+        const sitemapper = new Sitemapper({ url: `${baseUrl}/index.xml` });
+        const { sites, error } = await collect(sitemapper.iterate());
+
+        sites.should.eql(['https://example.com/a']);
+        (error === undefined).should.be.true();
+        (await sitemapper.fetch()).sites.should.eql(sites);
+      }
+    );
+  });
+
   it('should throw if the sitemap itself fails to load', async function () {
     await withServer(
       () => ({}),

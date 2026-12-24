@@ -425,7 +425,7 @@ export default class Sitemapper {
           console.debug(`Additional sitemap found during "crawl('${url}')"`);
         }
         // Map each child url into a promise to create an array of promises
-        const sitemap = data.sitemapindex.sitemap
+        const sitemap = (data.sitemapindex.sitemap || [])
           .map((map) => map.loc)
           .filter((url) => {
             return !this.isExcluded(url);
