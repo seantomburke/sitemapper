@@ -1,5 +1,5 @@
 import { createServer, RequestListener } from 'node:http';
-import { AddressInfo } from 'node:net';
+import { AddressInfo, Socket } from 'node:net';
 
 type Route = string | Buffer | RequestListener;
 
@@ -23,12 +23,16 @@ export async function withServer(
     }
   });
 
+  // server.closeAllConnections() would be simpler, but Node.js 18.0 doesn't have it
+  const sockets = new Set<Socket>();
+  server.on('connection', (socket) => sockets.add(socket));
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
     await run(baseUrl);
   } finally {
-    server.closeAllConnections();
+    sockets.forEach((socket) => socket.destroy());
     await new Promise((resolve) => server.close(resolve));
   }
 }
