@@ -62,6 +62,11 @@ async function testTypes() {
     // Test setting properties (assuming they exist and are settable in .d.ts)
     // sitemapper.timeout = 10000;
     // console.log(`New timeout: ${sitemapper.timeout}`);
+
+    // Check fetchFile method and return type
+    const file = await sitemapper.fetchFile('./sitemap.xml');
+    const fileSites: string[] = file.sites;
+    console.log(`Found ${fileSites.length} sites in ${file.url}`);
   } catch (error) {
     console.error('An error occurred:', error);
   }

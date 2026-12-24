@@ -75,14 +75,13 @@ declare class Sitemapper {
   private initializeTimeout(url: string, requester: any): void;
   private crawl(url: string, retryIndex?: number): Promise<any>;
   private parse(url: string): Promise<any>;
-  isLocalFile(input: string): boolean;
-  private parseLocalFile(filePath: string): Promise<any>;
+  private parseFile(path: string | URL): Promise<any>;
   isExcluded(url: string): boolean;
 
   /**
-   * Gets the sites from a sitemap.xml with a given URL or local file path
+   * Gets the sites from a sitemap.xml with a given URL
    *
-   * @param url URL to the sitemap.xml file or path to a local sitemap file
+   * @param url URL to the sitemap.xml file
    */
   fetch(
     this: Sitemapper & { fields: object },
@@ -101,6 +100,22 @@ declare class Sitemapper {
     url: string | undefined,
     callback: (err: Error | null, sites: string[]) => void
   ): Promise<void>;
+
+  /**
+   * Gets the sites from a sitemap file on disk. Only this file is read from
+   * disk, the sitemaps that it lists are requested over HTTP.
+   *
+   * @param path path to the sitemap.xml file, which can be gzipped
+   */
+  fetchFile(
+    this: Sitemapper & { fields: object },
+    path: string | URL
+  ): Promise<
+    Omit<SitemapperResponse, 'sites'> & { sites: SitemapperSiteData[] }
+  >;
+  fetchFile(
+    path: string | URL
+  ): Promise<Omit<SitemapperResponse, 'sites'> & { sites: string[] }>;
 }
 
 export default Sitemapper;

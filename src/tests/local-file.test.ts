@@ -1,233 +1,179 @@
-import 'async';
-import 'assert';
 import 'should';
-import { fileURLToPath } from 'url';
-import * as path from 'path';
-import * as fs from 'fs';
-import * as zlib from 'zlib';
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Simple function to validate URLs using the URL object
-function isUrl(url: string): boolean {
-  try {
-    new URL(url);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { gzipSync } from 'node:zlib';
 import Sitemapper from '../../lib/assets/sitemapper.js';
-import { SitemapperResponse } from '../../sitemapper.js';
-let sitemapper: Sitemapper;
+import { sitemapIndex, urlset, withServer } from './helpers/server.js';
 
-describe('Local File Parsing', function () {
-  beforeEach(() => {
-    sitemapper = new Sitemapper();
+describe('Local files', function () {
+  let directory: string;
+
+  /** Writes a file into a temporary directory, and returns its path. */
+  const write = async (name: string, content: string | Buffer) => {
+    const path = join(directory, name);
+    await writeFile(path, content);
+    return path;
+  };
+
+  beforeEach(async function () {
+    directory = await mkdtemp(join(tmpdir(), 'sitemapper-'));
   });
 
-  describe('isLocalFile method', function () {
-    it('should return false for HTTP URLs', () => {
-      sitemapper.isLocalFile('http://example.com/sitemap.xml').should.be.false;
+  afterEach(async function () {
+    await rm(directory, { recursive: true });
+  });
+
+  describe('fetchFile', function () {
+    it('should return the sites of a file', async function () {
+      const sites = ['https://example.com/1', 'https://example.com/2'];
+      const path = await write('sitemap.xml', urlset(...sites));
+
+      const result = await new Sitemapper().fetchFile(path);
+      result.should.eql({ url: path, sites, errors: [] });
     });
 
-    it('should return false for HTTPS URLs', () => {
-      sitemapper.isLocalFile('https://example.com/sitemap.xml').should.be.false;
+    it('should read gzipped files', async function () {
+      const xml = urlset('https://example.com/');
+      const path = await write('sitemap.xml.gz', gzipSync(xml));
+
+      const { sites } = await new Sitemapper().fetchFile(path);
+      sites.should.eql(['https://example.com/']);
     });
 
-    it('should return false for non-existent file paths', () => {
-      sitemapper.isLocalFile('/non/existent/file.xml').should.be.false;
+    it('should accept a file URL', async function () {
+      const path = await write('a b.xml', urlset('https://example.com/'));
+      const fileUrl = pathToFileURL(path);
+
+      const { url, sites } = await new Sitemapper().fetchFile(fileUrl);
+      url.should.equal(fileUrl.href);
+      sites.should.eql(['https://example.com/']);
     });
 
-    it('should return true for existing local files', () => {
-      const testFile = path.join(__dirname, 'test-sitemap.xml');
-      sitemapper.isLocalFile(testFile).should.be.true;
+    it('should apply the same options as fetch', async function () {
+      const xml = `<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+        <url><loc>https://example.com/new</loc><lastmod>2024-06-01</lastmod><priority>0.5</priority>
+          <image:image><image:title>007</image:title></image:image></url>
+        <url><loc>https://example.com/old</loc><lastmod>2020-06-01</lastmod></url>
+        <url><loc>https://example.com/private</loc><lastmod>2024-06-01</lastmod></url>
+      </urlset>`;
+      const path = await write('sitemap.xml', xml);
+      const fields = { loc: true, lastmod: true, priority: true };
+      const sitemapper = new Sitemapper({
+        fields: { ...fields, 'image:title': true },
+        lastmod: Date.parse('2024-01-01'),
+        exclusions: [/private/],
+      });
+
+      const { sites } = await sitemapper.fetchFile(path);
+      sites.should.have.length(1);
+      await withServer(
+        () => ({ '/sitemap.xml': xml }),
+        async (baseUrl) => {
+          const remote = await sitemapper.fetch(`${baseUrl}/sitemap.xml`);
+          sites.should.eql(remote.sites);
+        }
+      );
+
+      const withSource = new Sitemapper({ fields: { sitemap: true } });
+      const [site]: any[] = (await withSource.fetchFile(path)).sites;
+      site.should.eql({ sitemap: path });
     });
 
-    it('should return false for empty or null input', () => {
-      sitemapper.isLocalFile('').should.be.false;
-      sitemapper.isLocalFile(null as any).should.be.false;
-      sitemapper.isLocalFile(undefined as any).should.be.false;
+    it('should request the sitemaps of an index over HTTP', async function () {
+      await withServer(
+        (baseUrl) => ({
+          '/a.xml': urlset('https://example.com/a'),
+          '/nested.xml': sitemapIndex(`${baseUrl}/b.xml`),
+          '/b.xml': urlset('https://example.com/b'),
+        }),
+        async (baseUrl) => {
+          const urls = ['a.xml', 'missing.xml', 'nested.xml'].map(
+            (name) => `${baseUrl}/${name}`
+          );
+          const path = await write('index.xml', sitemapIndex(...urls));
+
+          const result = await new Sitemapper().fetchFile(path);
+          result.sites.should.eql([
+            'https://example.com/a',
+            'https://example.com/b',
+          ]);
+          result.errors.map(({ url }) => url).should.eql([urls[1]]);
+        }
+      );
+    });
+
+    it('should not read other files that an index lists', async function () {
+      const other = await write('other.xml', urlset('https://example.com/'));
+      const path = join(directory, 'index.xml');
+      const locations = [other, pathToFileURL(other).href, path];
+      await write('index.xml', sitemapIndex(...locations));
+
+      const { sites, errors } = await new Sitemapper().fetchFile(path);
+      sites.should.be.empty();
+      errors.map(({ url }) => url).should.eql(locations);
+    });
+
+    it('should report a file that does not exist', async function () {
+      const path = join(directory, 'missing.xml');
+      const sitemapper = new Sitemapper({ retries: 1 });
+
+      const { sites, errors }: any = await sitemapper.fetchFile(path);
+      sites.should.be.empty();
+      errors.should.have.length(1);
+      errors[0].message.should.match(/ENOENT/);
+      errors[0].retries.should.equal(1);
+    });
+
+    it('should report files that are not sitemaps', async function () {
+      const sitemapper = new Sitemapper({ retries: 1 });
+      for (const content of ['', '<html></html>', Buffer.from([0x1f, 0x8b])]) {
+        const path = await write('other', content);
+        (await sitemapper.fetchFile(path)).errors.should.have.length(1);
+      }
     });
   });
 
-  describe('Local sitemap file parsing', function () {
-    it('should parse a local sitemap.xml file', function (done) {
-      const testFile = path.join(__dirname, 'test-sitemap.xml');
-      sitemapper
-        .fetch(testFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          data.url.should.equal(testFile);
-          data.sites.length.should.equal(3);
-          data.sites.should.containEql('https://example.com/');
-          data.sites.should.containEql('https://example.com/page1');
-          data.sites.should.containEql('https://example.com/page2');
-          data.sites.forEach((site) => {
-            isUrl(site as string).should.be.true;
-          });
-          done();
-        })
-        .catch((error) => {
-          console.error('Test failed:', error);
-          done(error);
-        });
-    });
+  describe('fetch', function () {
+    it('should not read local files', async function () {
+      const path = await write('sitemap.xml', urlset('https://example.com/'));
+      const locations = [path, pathToFileURL(path).href];
 
-    it('should handle local sitemapindex files', function (done) {
-      const testFile = path.join(__dirname, 'test-sitemap-index.xml');
-      sitemapper
-        .fetch(testFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          data.url.should.equal(testFile);
-          // Note: This will attempt to fetch the child sitemaps as URLs
-          // which may fail, but the structure should be parsed
-          done();
-        })
-        .catch((error) => {
-          console.error('Test failed:', error);
-          done(error);
-        });
-    });
-
-    it('should work with fields option for local files', function (done) {
-      const testFile = path.join(__dirname, 'test-sitemap.xml');
-      const sitemapperWithFields = new Sitemapper({
-        fields: {
-          loc: true,
-          lastmod: true,
-          priority: true,
-          changefreq: true,
-        },
-      });
-
-      sitemapperWithFields
-        .fetch(testFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          data.sites.length.should.equal(3);
-
-          const firstSite = data.sites[0] as any;
-          firstSite.should.have.property('loc').which.is.a.String();
-          firstSite.should.have.property('lastmod').which.is.a.String();
-          firstSite.should.have.property('priority').which.is.a.Number();
-          firstSite.should.have.property('changefreq').which.is.a.String();
-
-          firstSite.loc.should.equal('https://example.com/');
-          firstSite.priority.should.equal(1);
-          firstSite.changefreq.should.equal('monthly');
-
-          const secondSite = data.sites[1] as any;
-          secondSite.should.have.property('loc').which.is.a.String();
-          secondSite.should.have.property('lastmod').which.is.a.String();
-          secondSite.should.have.property('priority').which.is.a.Number();
-          secondSite.should.have.property('changefreq').which.is.a.String();
-
-          secondSite.loc.should.equal('https://example.com/page1');
-          secondSite.priority.should.equal(0.8);
-          secondSite.changefreq.should.equal('weekly');
-
-          done();
-        })
-        .catch((error) => {
-          console.error('Test failed:', error);
-          done(error);
-        });
-    });
-
-    it('should handle lastmod filtering for local files', function (done) {
-      const testFile = path.join(__dirname, 'test-sitemap.xml');
-      // Set lastmod to a timestamp after 2023-01-02
-      const sitemapperWithLastmod = new Sitemapper({
-        lastmod: new Date('2023-01-02T12:00:00+00:00').getTime(),
-      });
-
-      sitemapperWithLastmod
-        .fetch(testFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          // Should only include URLs with lastmod >= 2023-01-02T12:00:00
-          data.sites.length.should.equal(1); // Only page2 qualifies
-          data.sites.should.containEql('https://example.com/page2');
-          done();
-        })
-        .catch((error) => {
-          console.error('Test failed:', error);
-          done(error);
-        });
-    });
-
-    it('should handle exclusions for local files', function (done) {
-      const testFile = path.join(__dirname, 'test-sitemap.xml');
-      const sitemapperWithExclusions = new Sitemapper({
-        exclusions: [/page1/],
-      });
-
-      sitemapperWithExclusions
-        .fetch(testFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          data.sites.length.should.equal(2);
-          data.sites.should.containEql('https://example.com/');
-          data.sites.should.containEql('https://example.com/page2');
-          data.sites.should.not.containEql('https://example.com/page1');
-          done();
-        })
-        .catch((error) => {
-          console.error('Test failed:', error);
-          done(error);
-        });
-    });
-
-    it('should handle non-existent local files gracefully', function (done) {
-      const nonExistentFile = path.join(__dirname, 'non-existent.xml');
-      sitemapper
-        .fetch(nonExistentFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          data.sites.length.should.equal(0);
-          data.errors.should.be.Array;
-          data.errors.length.should.be.greaterThan(0);
-          done();
-        })
-        .catch((error) => {
-          console.error('Test failed:', error);
-          done(error);
-        });
-    });
-
-    it('should handle gzipped local files', function (done) {
-      // Create a gzipped version of the test sitemap
-      const testFile = path.join(__dirname, 'test-sitemap.xml');
-      const gzippedFile = path.join(__dirname, 'test-sitemap.xml.gz');
-
-      const content = fs.readFileSync(testFile);
-      const gzippedContent = zlib.gzipSync(content);
-      fs.writeFileSync(gzippedFile, gzippedContent);
-
-      sitemapper
-        .fetch(gzippedFile)
-        .then((data) => {
-          data.sites.should.be.Array;
-          data.sites.length.should.equal(3);
-          data.sites.should.containEql('https://example.com/');
-          data.sites.should.containEql('https://example.com/page1');
-          data.sites.should.containEql('https://example.com/page2');
-
-          // Clean up
-          fs.unlinkSync(gzippedFile);
-          done();
-        })
-        .catch((error) => {
-          // Clean up even on failure
-          if (fs.existsSync(gzippedFile)) {
-            fs.unlinkSync(gzippedFile);
+      await withServer(
+        () => ({ '/index.xml': sitemapIndex(...locations) }),
+        async (baseUrl) => {
+          for (const url of [...locations, `${baseUrl}/index.xml`]) {
+            const { sites } = await new Sitemapper().fetch(url);
+            sites.should.be.empty();
           }
-          console.error('Test failed:', error);
-          done(error);
-        });
+        }
+      );
+    });
+  });
+
+  describe('CLI', function () {
+    const run = (path: string) =>
+      promisify(execFile)(process.execPath, ['bin/sitemapper.js', path]);
+
+    it('should print the URLs of a local file', async function () {
+      const path = await write('sitemap.xml', urlset('https://example.com/'));
+
+      const { stdout, stderr } = await run(path);
+      stdout.should.containEql(`Sitemap file: ${path}`);
+      stdout.should.containEql('1. https://example.com/');
+      stderr.should.equal('');
+    });
+
+    it('should fail for a file that does not exist', async function () {
+      const error: any = await run(join(directory, 'missing.xml')).then(
+        () => undefined,
+        (reason) => reason
+      );
+      error.code.should.equal(1);
+      error.stderr.should.match(/ENOENT/);
     });
   });
 });

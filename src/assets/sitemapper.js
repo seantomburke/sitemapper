@@ -8,9 +8,8 @@
 
 import { XMLParser } from 'fast-xml-parser';
 import got from 'got';
+import zlib from 'zlib';
 import pLimit from 'p-limit';
-import * as fs from 'fs';
-import * as zlib from 'zlib';
 
 /**
  * @typedef {Object} Sitemapper
@@ -175,58 +174,59 @@ export default class Sitemapper {
   }
 
   /**
-   * Checks if the provided path is a local file path rather than a URL
+   * Gets the sites from a sitemap file on disk.
+   *
+   * Only this file is read from disk. The sitemaps that it lists are requested over HTTP as
+   * usual, so the content of a sitemap can't make this read other files.
    *
    * @public
-   * @param {string} input - the input to check
-   * @returns {boolean}
+   * @param {string|URL} path - path to a sitemap.xml file, which can be gzipped
+   * @returns {Promise<SitesData>}
+   * @example sitemapper.fetchFile('./sitemap.xml')
+   *  .then(({ sites }) => console.log(sites));
    */
-  isLocalFile(input) {
-    if (!input) return false;
-    // Check if it's a URL
-    if (input.startsWith('http://') || input.startsWith('https://')) {
-      return false;
-    }
-    // Check if it's a file path that exists
-    try {
-      return fs.existsSync(input) && fs.statSync(input).isFile();
-    } catch {
-      return false;
-    }
+  async fetchFile(path) {
+    // Inherits all options, without affecting other calls on the same instance
+    const crawler = Object.create(this);
+    crawler.parse = async () => {
+      const result = await this.parseFile(path);
+      // After an index, the next calls are for the sitemaps that it lists
+      if (result.data.sitemapindex) delete crawler.parse;
+      return result;
+    };
+    return crawler.fetch(String(path));
   }
 
   /**
-   * Reads and parses a local sitemap file
+   * Reads and parses a sitemap file from disk
    *
    * @private
-   * @param {string} filePath - the path to the local sitemap file
+   * @param {string|URL} path - path to the file
    * @returns {Promise<ParseData>}
    */
-  async parseLocalFile(filePath) {
+  async parseFile(path) {
     try {
-      const fileContent = await fs.promises.readFile(filePath);
-      let content = fileContent;
-      // Handle gzipped files
-      if (fileContent[0] === 0x1f && fileContent[1] === 0x8b) {
-        content = zlib.gunzipSync(fileContent);
+      // Only load these when they are needed, because not every platform has them
+      const { readFile } = await import('node:fs/promises');
+      let content = await readFile(path);
+      if (content[0] === 0x1f && content[1] === 0x8b) {
+        const { gunzipSync } = await import('node:zlib');
+        content = gunzipSync(content);
       }
 
-      // Parse XML using fast-xml-parser
       const parser = new XMLParser({
-        isArray: (tagName) =>
-          ['sitemap', 'url'].some((value) => value === tagName),
+        isArray: (tagName) => ['sitemap', 'url'].includes(tagName),
         removeNSPrefix: true,
+        // Returning null keeps the text of images and videos as is, so that a title like "007"
+        // doesn't become a number. The path can have prefixes, as in "image:image.image:title".
+        tagValueProcessor: (tagName, value, path) =>
+          /[.:](image|video)\.([^.:]+:)?(title|caption|description)$/.test(path)
+            ? null
+            : value,
       });
-
-      const data = parser.parse(content.toString());
-
-      // return the results
-      return { error: null, data };
+      return { error: null, data: parser.parse(content.toString()) };
     } catch (error) {
-      return {
-        error: `Error reading local file: ${error.message}`,
-        data: error,
-      };
+      return { error: `Error occurred: ${error.message}`, data: error };
     }
   }
 
@@ -234,15 +234,10 @@ export default class Sitemapper {
    * Requests the URL and uses fast-xml-parser to parse through and find the data
    *
    * @private
-   * @param {string} [url] - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml) or local file path
+   * @param {string} [url] - the Sitemaps url (e.g https://wp.seantburke.com/sitemap.xml)
    * @returns {Promise<ParseData>}
    */
   async parse(url = this.url) {
-    // Check if this is a local file
-    if (this.isLocalFile(url)) {
-      return await this.parseLocalFile(url);
-    }
-
     // setup the response options for the got request
     const requestOptions = {
       method: 'GET',

@@ -6,6 +6,7 @@ Read this file when changing the implementation or tests.
 
 - The main `Sitemapper` implementation is in `assets/sitemapper.js`.
 - `fetch()` is the public entry point; `parse()` handles requests and XML parsing, while `crawl()` follows sitemap indexes recursively.
+- `fetchFile()` reads a single file from disk with `parseFile()`. Don't let `fetch()` or the content of a sitemap read files, because a sitemap can come from anyone.
 - HTTP requests use `got` with configurable timeout and retry behavior. Proxy support uses `hpagent`.
 - HTTP content encoding is handled by `got`; raw `.gz` sitemap files are detected by magic bytes and decompressed with `zlib.gunzipSync`.
 - `fast-xml-parser` parses XML and is configured to preserve sitemap and URL entries as arrays.
