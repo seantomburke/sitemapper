@@ -10,12 +10,12 @@ const loc = 'https://example.com/a';
 const page = (tags: string) =>
   `<urlset ${xmlns}><url><loc>${loc}</loc>${tags}</url></urlset>`;
 
-async function validate(body: string | Buffer) {
+async function validate(body: string | Buffer, path = '/sitemap.xml') {
   let result: any;
   await withServer(
-    () => ({ '/sitemap.xml': body }),
+    () => ({ [path]: body }),
     async (baseUrl) => {
-      result = await new Sitemapper().validate(`${baseUrl}/sitemap.xml`);
+      result = await new Sitemapper().validate(baseUrl + path);
     }
   );
   return result;
@@ -72,6 +72,16 @@ describe('validate', function () {
         errors[0].type.should.equal('InvalidXMLError');
         errors[0].message.should.be.a.String().and.not.be.empty();
       });
+    });
+
+    it('should reject a robots.txt file', async function () {
+      const { valid, errors } = await validate(
+        `User-agent: *\nSitemap: ${loc}/sitemap.xml`,
+        '/robots.txt'
+      );
+      valid.should.be.false();
+      errors.should.have.length(1);
+      errors[0].type.should.equal('InvalidXMLError');
     });
 
     it('should return the line of the error', async function () {
