@@ -11,6 +11,18 @@ import got from 'got';
 import zlib from 'zlib';
 import pLimit from 'p-limit';
 
+const PARSER_OPTIONS = {
+  isArray: (tagName) => ['sitemap', 'url'].some((value) => value === tagName),
+  removeNSPrefix: true,
+  // Returning null keeps the text of images and videos as is. Otherwise a title like "007" would
+  // be parsed into the number 7. Some versions of the parser keep the prefixes in the path, as in
+  // "urlset.url.image:image.image:title".
+  tagValueProcessor: (tagName, value, path) =>
+    /[.:](image|video)\.([^.:]+:)?(title|caption|description)$/.test(path)
+      ? null
+      : value,
+};
+
 /**
  * @typedef {Object} Sitemapper
  */
@@ -229,15 +241,7 @@ export default class Sitemapper {
       }
 
       // Parse XML using fast-xml-parser
-      const parser = new XMLParser({
-        isArray: (tagName) =>
-          ['sitemap', 'url'].some((value) => value === tagName),
-        removeNSPrefix: true,
-        // Returning null keeps the text as is. Otherwise a title like "007"
-        // would be parsed into the number 7.
-        tagValueProcessor: (tagName, value) =>
-          ['title', 'caption', 'description'].includes(tagName) ? null : value,
-      });
+      const parser = new XMLParser(PARSER_OPTIONS);
 
       const data = parser.parse(responseBody.toString());
 
@@ -489,7 +493,12 @@ export default class Sitemapper {
     const [group, tagName] = field.split(':');
     if (!tagName || site[field] || !site[group]) return site[field];
 
-    const values = [].concat(site[group]).map((entry) => entry[tagName]);
+    const values = [].concat(site[group]).map((entry) => {
+      const value = entry[tagName];
+      // Text with other tags in it, like "Fish <b>and</b> chips", is parsed into an object
+      const isObject = typeof value === 'object' && !Array.isArray(value);
+      return isObject ? value['#text'] : value;
+    });
     if (values.length === 1) return values[0];
     return values.some((value) => value) ? values : undefined;
   }

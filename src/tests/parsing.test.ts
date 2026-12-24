@@ -115,6 +115,38 @@ describe('Parsing sitemap content', function () {
         .map((site: any) => site['image:title'])
         .should.eql(['007', '1e3', 'true']);
     });
+
+    it('should still convert numbers outside of images and videos', async function () {
+      const sites = await fetchSites(
+        mediaSitemap('<title>007</title><priority>0.5</priority>'),
+        { fields: { title: true, priority: true } }
+      );
+
+      sites.should.eql([{ title: 7, priority: 0.5 }]);
+    });
+
+    it('should return text when a title or caption contains other tags', async function () {
+      const sites = await fetchSites(
+        mediaSitemap(`
+          <image:image>
+            <image:title>Photo<br/></image:title>
+            <image:caption><b/></image:caption>
+          </image:image>
+          <image:image><image:title>Second</image:title></image:image>
+          <video:video><video:title>Film<br/></video:title></video:video>`),
+        {
+          fields: {
+            'image:title': true,
+            'image:caption': true,
+            'video:title': true,
+          },
+        }
+      );
+
+      sites.should.eql([
+        { 'image:title': ['Photo', 'Second'], 'video:title': 'Film' },
+      ]);
+    });
   });
 
   describe('empty sitemaps', function () {
