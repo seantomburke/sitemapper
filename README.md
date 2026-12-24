@@ -227,8 +227,43 @@ Sitemapper can be customized with the following options:
       <td><code>undefined</code></td>
       <td>Specify which fields to include in the results (see below)</td>
     </tr>
+    <tr>
+      <td><code>includeSitemaps</code></td>
+      <td>Boolean</td>
+      <td><code>false</code></td>
+      <td>Also return the result of each sitemap in a sitemap index (see below)</td>
+    </tr>
   </tbody>
 </table>
+
+### Results for Each Sitemap
+
+`sites` combines the URLs of all sitemaps in a sitemap index. Set `includeSitemaps` to also get the result of each sitemap on its own, for example to keep the languages of a multilingual site apart:
+
+```javascript
+const sitemapper = new Sitemapper({
+  url: 'https://example.com/sitemap.xml',
+  includeSitemaps: true,
+});
+
+const { sitemaps } = await sitemapper.fetch();
+// [
+//   {
+//     url: 'https://example.com/en/sitemap.xml',
+//     sites: ['https://example.com/en/about', 'https://example.com/en/contact'],
+//     errors: [],
+//     sitemaps: [],
+//   },
+//   {
+//     url: 'https://example.com/es/sitemap.xml',
+//     sites: ['https://example.com/es/acerca-de'],
+//     errors: [],
+//     sitemaps: [],
+//   },
+// ]
+```
+
+The results are in the same order as in the index. If one of the sitemaps is an index too, its `sitemaps` array holds the next level. To only find out which sitemap a URL came from, use the `sitemap` field instead.
 
 ### Available Fields
 

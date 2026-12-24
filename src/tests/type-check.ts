@@ -34,6 +34,7 @@ async function testTypes() {
         }),
       },
       exclusions: [/test/],
+      includeSitemaps: true,
     };
     const sitemapperWithOptions = new Sitemapper(options);
     console.log(
@@ -57,6 +58,12 @@ async function testTypes() {
       console.error(
         `Error: ${error.type} for ${error.url}, retries: ${error.retries}`
       );
+    });
+
+    // Check the results of each sitemap
+    data.sitemaps?.forEach((sitemap) => {
+      const urls: string[] = sitemap.sites;
+      console.log(`- ${sitemap.url} has ${urls.length} sites`);
     });
 
     // Test setting properties (assuming they exist and are settable in .d.ts)

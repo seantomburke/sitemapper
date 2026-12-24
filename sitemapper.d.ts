@@ -8,10 +8,15 @@ export interface SitemapperSiteData {
   [key: string]: any;
 }
 
-export interface SitemapperResponse {
+export interface SitemapperResponse<Sites = string[] | SitemapperSiteData[]> {
   url: string;
-  sites: string[] | SitemapperSiteData[];
+  sites: Sites;
   errors: SitemapperErrorData[];
+  /**
+   * The result of each sitemap in a sitemap index, or an empty array for a
+   * single sitemap. Only set with the `includeSitemaps` option.
+   */
+  sitemaps?: SitemapperResponse<Sites>[];
 }
 
 export type SitemapperResponseSite = { [name in SitemapperField]?: string };
@@ -54,6 +59,7 @@ export interface SitemapperOptions {
   fields?: SitemapperFields;
   proxyAgent?: SitemapperProxyAgents;
   exclusions?: RegExp[];
+  includeSitemaps?: boolean;
 }
 
 declare class Sitemapper {
@@ -67,6 +73,7 @@ declare class Sitemapper {
   retries?: number;
   rejectUnauthorized?: boolean;
   exclusions?: RegExp[];
+  includeSitemaps: boolean;
   proxyAgent?: SitemapperProxyAgents;
   timeoutTable: { [url: string]: NodeJS.Timeout };
 
@@ -85,12 +92,8 @@ declare class Sitemapper {
   fetch(
     this: Sitemapper & { fields: object },
     url?: string
-  ): Promise<
-    Omit<SitemapperResponse, 'sites'> & { sites: SitemapperSiteData[] }
-  >;
-  fetch(
-    url?: string
-  ): Promise<Omit<SitemapperResponse, 'sites'> & { sites: string[] }>;
+  ): Promise<SitemapperResponse<SitemapperSiteData[]>>;
+  fetch(url?: string): Promise<SitemapperResponse<string[]>>;
 
   /**
    * @deprecated Use fetch() instead.
