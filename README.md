@@ -62,6 +62,16 @@ sitemap
   .catch((error) => console.error(error));
 ```
 
+### Local Files
+
+Use `fetchFile()` for a sitemap on your disk. It can be gzipped:
+
+```javascript
+const { sites } = await sitemap.fetchFile('./sitemap.xml');
+```
+
+It supports the same options as `fetch()`. If the file is a sitemap index, the sitemaps that it lists are requested over HTTP. No other file is read from your disk, and `fetch()` never reads local files.
+
 ### CLI Usage
 
 You can also use Sitemapper directly from the command line:
@@ -69,6 +79,9 @@ You can also use Sitemapper directly from the command line:
 ```bash
 # Using npx
 npx sitemapper https://gosla.sh/sitemap.xml
+
+# With a local file
+npx sitemapper ./sitemap.xml
 ```
 
 ## 💻 Examples
@@ -325,7 +338,7 @@ For the `fields` option, specify which fields to include by setting them to `tru
 Sitemapper includes a simple CLI tool for basic sitemap parsing directly from the command line:
 
 ```bash
-npx sitemapper <sitemap-url>
+npx sitemapper <sitemap-url-or-file>
 ```
 
 ### Example
@@ -350,7 +363,7 @@ Found URLs:
 
 ### CLI Options
 
-The CLI accepts a sitemap URL and does not currently support command-line options. Use the JavaScript API to configure the request timeout, fields, concurrency, or other advanced options.
+The CLI accepts a sitemap URL or the path of a local file, and does not currently support command-line options. Use the JavaScript API to configure the request timeout, fields, concurrency, or other advanced options.
 
 ## 🤝 Contributing
 

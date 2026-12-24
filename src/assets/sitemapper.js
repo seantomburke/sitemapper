@@ -174,6 +174,63 @@ export default class Sitemapper {
   }
 
   /**
+   * Gets the sites from a sitemap file on disk.
+   *
+   * Only this file is read from disk. The sitemaps that it lists are requested over HTTP as
+   * usual, so the content of a sitemap can't make this read other files.
+   *
+   * @public
+   * @param {string|URL} path - path to a sitemap.xml file, which can be gzipped
+   * @returns {Promise<SitesData>}
+   * @example sitemapper.fetchFile('./sitemap.xml')
+   *  .then(({ sites }) => console.log(sites));
+   */
+  async fetchFile(path) {
+    // Inherits all options, without affecting other calls on the same instance
+    const crawler = Object.create(this);
+    crawler.parse = async () => {
+      const result = await this.parseFile(path);
+      // After an index, the next calls are for the sitemaps that it lists
+      if (result.data.sitemapindex) delete crawler.parse;
+      return result;
+    };
+    return crawler.fetch(String(path));
+  }
+
+  /**
+   * Reads and parses a sitemap file from disk
+   *
+   * @private
+   * @param {string|URL} path - path to the file
+   * @returns {Promise<ParseData>}
+   */
+  async parseFile(path) {
+    try {
+      // Only load these when they are needed, because not every platform has them
+      const { readFile } = await import('node:fs/promises');
+      let content = await readFile(path);
+      if (content[0] === 0x1f && content[1] === 0x8b) {
+        const { gunzipSync } = await import('node:zlib');
+        content = gunzipSync(content);
+      }
+
+      const parser = new XMLParser({
+        isArray: (tagName) => ['sitemap', 'url'].includes(tagName),
+        removeNSPrefix: true,
+        // Returning null keeps the text of images and videos as is, so that a title like "007"
+        // doesn't become a number. The path can have prefixes, as in "image:image.image:title".
+        tagValueProcessor: (tagName, value, path) =>
+          /[.:](image|video)\.([^.:]+:)?(title|caption|description)$/.test(path)
+            ? null
+            : value,
+      });
+      return { error: null, data: parser.parse(content.toString()) };
+    } catch (error) {
+      return { error: `Error occurred: ${error.message}`, data: error };
+    }
+  }
+
+  /**
    * Requests the URL and uses fast-xml-parser to parse through and find the data
    *
    * @private
