@@ -44,6 +44,7 @@ npx mocha ./lib/tests/coverage.test.js --grep "should properly get and set timeo
 - Babel compiles source ES modules for browser targets; TypeScript compiles test files.
 - `c8` provides coverage instrumentation during coverage runs.
 - The package entry point is the compiled `lib/assets/sitemapper.js`; build before testing or packaging changes.
+- `jsr.json` publishes `src/assets/` to JSR with the same version as npm. Map every `#` import from `package.json` there too, because `lib/` isn't part of that package.
 - The project requires Node.js 18 or newer.
 - Use `npm run clean` to remove generated output before a fresh build.
 - Run `npm run lint:spell` after documentation edits to check project terminology.

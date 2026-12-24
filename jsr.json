@@ -1,0 +1,10 @@
+{
+  "name": "@seantomburke/sitemapper",
+  "exports": "./src/assets/sitemapper.js",
+  "imports": {
+    "#request": "./src/assets/request.js"
+  },
+  "publish": {
+    "include": ["LICENSE", "README.md", "sitemapper.d.ts", "src/assets"]
+  }
+}

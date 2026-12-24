@@ -43,6 +43,16 @@ yarn add sitemapper
 pnpm add sitemapper
 ```
 
+Sitemapper is also on [JSR](https://jsr.io/@seantomburke/sitemapper). Import it from `@seantomburke/sitemapper` if you install it from there:
+
+```bash
+# Using Deno
+deno add jsr:@seantomburke/sitemapper
+
+# Using npm
+npx jsr add @seantomburke/sitemapper
+```
+
 ## 🏃‍♂️ Quick Start
 
 ### Module Usage
