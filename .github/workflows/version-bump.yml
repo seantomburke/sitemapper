@@ -32,10 +32,11 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
       # Pull requests aren't checked for formatting, so fix it before the release.
-      # The commit is pushed together with the version bump.
+      # The commit is pushed together with the version bump. GitHub would reject that push
+      # if it changed a workflow, so those are left out.
       - name: Format with Prettier
         run: |
-          npm run lint:prettier:fix
+          npm run lint:prettier:fix -- '!.github/workflows/**'
           if ! git diff --quiet; then
             git commit --all --message "style: format with Prettier"
           fi
