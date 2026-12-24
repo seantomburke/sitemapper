@@ -345,7 +345,10 @@ export default class Sitemapper {
         const sites = urlArray
           .filter((site) => {
             if (this.lastmod === 0) return true;
-            const modified = new Date(site.lastmod).getTime();
+            // A year like 2024 is parsed into a number, which Date would read as milliseconds
+            const lastmod =
+              site.lastmod < 10000 ? String(site.lastmod) : site.lastmod;
+            const modified = new Date(lastmod).getTime();
             // A missing or invalid lastmod can't be compared
             if (Number.isNaN(modified)) return this.includeNoLastmod;
 
